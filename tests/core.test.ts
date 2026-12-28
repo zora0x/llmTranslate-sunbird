@@ -55,6 +55,8 @@ test("provider helpers cover endpoints, parsing, and secret redaction", () => {
     assert.equal(redactSecret("Bearer abc.def?key=secret & key=other", "abc.def?key=secret"), "Bearer *** & key=other");
     assert.equal(redactSecret("https://x.test/?key=other&a=1"), "https://x.test/?key=***&a=1");
     assert.equal(modelRejectsTemperature("o3-mini"), true);
+    assert.equal(modelRejectsTemperature("openai/gpt-6-luna"), true);
+    assert.equal(modelRejectsTemperature("openai/gpt-oss-120b"), true);
     assert.equal(modelRejectsTemperature("gpt-4.1-mini"), false);
     assert.equal(sanitizeTranslationOutput("Translation: \"hello\""), "hello");
     assert.equal(sanitizeTranslationOutput("[MESSAGE TO TRANSLATE] hi [END MESSAGE]"), "hi");

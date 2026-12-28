@@ -72,6 +72,21 @@ Open **Settings → Sunbird → Plugins → LLM Translate**. The generated setti
 
 After entering an API key, press **Test primary provider connection**. To find a model ID, press **Fetch available models**; the result opens in a page and is cached for 10 minutes.
 
+### Built-in model defaults (checked 2026-12-28)
+
+Leave the model fields blank to use these. Set the API key and **Provider** first; a model list fetched from the provider is the fastest way to confirm IDs for your account later.
+
+| Provider | Auto model | Manual model | Detection model |
+|---|---|---|---|
+| Gemini | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-3.1-flash-lite` |
+| Groq | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |
+| OpenAI | `gpt-6-luna` | `gpt-6.1-terra` | `gpt-6-luna` |
+| OpenRouter | `openai/gpt-6-luna` | `openai/gpt-6.1-terra` | `openai/gpt-6-luna` |
+| DeepSeek | `deepseek-flash` | `deepseek-v4-pro` | `deepseek-flash` |
+| Custom | blank — enter your served model ID | blank | blank |
+
+Earlier `1.0.0` builds used model defaults that have since been retired, deprecated, or moved behind enterprise plans (for example Gemini 2.5 Flash, Groq Llama 3.3, DeepSeek `deepseek-chat`, and OpenAI GPT-4.1). Those IDs can still be typed manually if your provider keeps them available, but rely on **Fetch available models** for current IDs.
+
 ### Enable incoming auto-translation
 
 For a server: right-click it → **Auto-Translate This Server (LLM)**.

@@ -39,11 +39,11 @@ export const DEFAULT_ENDPOINTS: Record<ConcreteProvider, string> = {
 };
 
 export const DEFAULT_MODELS: Record<ConcreteProvider, { auto: string; manual: string; detection: string; }> = {
-    openai: { auto: "gpt-4.1-mini", manual: "gpt-4.1", detection: "gpt-4.1-nano" },
-    groq: { auto: "llama-3.3-70b-versatile", manual: "llama-3.3-70b-versatile", detection: "llama-3.1-8b-instant" },
-    openrouter: { auto: "openai/gpt-4.1-mini", manual: "openai/gpt-4.1", detection: "openai/gpt-4.1-nano" },
-    gemini: { auto: "gemini-2.5-flash-lite", manual: "gemini-2.5-flash", detection: "gemini-2.5-flash-lite" },
-    deepseek: { auto: "deepseek-chat", manual: "deepseek-chat", detection: "deepseek-chat" },
+    openai: { auto: "gpt-6-luna", manual: "gpt-6.1-terra", detection: "gpt-6-luna" },
+    groq: { auto: "openai/gpt-oss-120b", manual: "openai/gpt-oss-120b", detection: "openai/gpt-oss-20b" },
+    openrouter: { auto: "openai/gpt-6-luna", manual: "openai/gpt-6.1-terra", detection: "openai/gpt-6-luna" },
+    gemini: { auto: "gemini-3.5-flash-lite", manual: "gemini-3.8-flash", detection: "gemini-3.1-flash-lite" },
+    deepseek: { auto: "deepseek-flash", manual: "deepseek-v4-pro", detection: "deepseek-flash" },
     custom: { auto: "", manual: "", detection: "" }
 };
 
@@ -228,7 +228,9 @@ export function friendlyTranslationError(raw: string): string {
 
 // Some OpenAI reasoning models (o-series, gpt-5*) reject an explicit temperature.
 export function modelRejectsTemperature(model: string) {
-    return /^(o\d|gpt-5)/i.test(model.trim());
+    // Match both bare OpenAI IDs and OpenRouter-style provider/model IDs.
+    const leaf = model.trim().toLowerCase().split("/").pop() ?? "";
+    return /^(o\d|gpt-5|gpt-6|gpt-oss)/i.test(leaf);
 }
 
 // Strips secrets out of strings that may be surfaced to the user (error toasts).

@@ -7,6 +7,7 @@ import { getQuickJS } from "quickjs-emscripten";
 let QuickJS: Awaited<ReturnType<typeof getQuickJS>>;
 let pluginSource = "";
 let mockSource = "";
+const packageVersion = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8")).version as string;
 
 before(async () => {
     QuickJS = await getQuickJS();
@@ -131,7 +132,7 @@ function message(id: string, content: string, extra: Record<string, unknown> = {
 test("bundle has Sunbird manifest header and loads with the expected UI surface", async () => {
     const header = pluginSource.split("\n").slice(0, 8).join("\n");
     assert.match(header, /^\/\/ @description /);
-    assert.match(header, /^\/\/ @version 1\.0\.0$/m);
+    assert.match(header, new RegExp(`^// @version ${packageVersion.replace(/\./g, "\\.")}$`, "m"));
     assert.match(header, /^\/\/ @permissions gateway http discord$/m);
     assert.ok(pluginSource.length < 500_000);
 

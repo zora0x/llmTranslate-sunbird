@@ -1,5 +1,5 @@
 // @description LLM message translation for Discord Phoenix: OpenAI-compatible providers, incoming and outgoing translation, Indonesian ↔ English and any other language.
-// @version 1.0.0
+// @version 1.0.1
 // @author ishizora (original Vencord plugin); zora0x (Sunbird port)
 // @permissions gateway http discord
 "use strict";
@@ -588,11 +588,11 @@
     custom: ""
   };
   var DEFAULT_MODELS = {
-    openai: { auto: "gpt-4.1-mini", manual: "gpt-4.1", detection: "gpt-4.1-nano" },
-    groq: { auto: "llama-3.3-70b-versatile", manual: "llama-3.3-70b-versatile", detection: "llama-3.1-8b-instant" },
-    openrouter: { auto: "openai/gpt-4.1-mini", manual: "openai/gpt-4.1", detection: "openai/gpt-4.1-nano" },
-    gemini: { auto: "gemini-2.5-flash-lite", manual: "gemini-2.5-flash", detection: "gemini-2.5-flash-lite" },
-    deepseek: { auto: "deepseek-chat", manual: "deepseek-chat", detection: "deepseek-chat" },
+    openai: { auto: "gpt-6-luna", manual: "gpt-6.1-terra", detection: "gpt-6-luna" },
+    groq: { auto: "openai/gpt-oss-120b", manual: "openai/gpt-oss-120b", detection: "openai/gpt-oss-20b" },
+    openrouter: { auto: "openai/gpt-6-luna", manual: "openai/gpt-6.1-terra", detection: "openai/gpt-6-luna" },
+    gemini: { auto: "gemini-3.5-flash-lite", manual: "gemini-3.8-flash", detection: "gemini-3.1-flash-lite" },
+    deepseek: { auto: "deepseek-flash", manual: "deepseek-v4-pro", detection: "deepseek-flash" },
     custom: { auto: "", manual: "", detection: "" }
   };
   function inferProvider(apiKey, endpoint, explicitProvider) {
@@ -724,7 +724,8 @@
     return `Translation failed: ${text.length > 160 ? `${text.slice(0, 160)}...` : text}`;
   }
   function modelRejectsTemperature(model) {
-    return /^(o\d|gpt-5)/i.test(model.trim());
+    const leaf = model.trim().toLowerCase().split("/").pop() ?? "";
+    return /^(o\d|gpt-5|gpt-6|gpt-oss)/i.test(leaf);
   }
   function redactSecret(input, apiKey) {
     let out = input;
