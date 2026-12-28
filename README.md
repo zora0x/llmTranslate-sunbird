@@ -191,8 +191,6 @@ Live verification in Discord Phoenix requires Sunbird and a Phoenix build; the a
 
 Repository users get the new release on the next update check; direct URL users reinstall the raw main URL.
 
-The included `.github/workflows/release.yml` does step 4 automatically when a GitHub release is published (or when run manually with a release tag). The tag must match `package.json`'s `version` without the leading `v`.
-
 ## License and credits
 
 GPL-3.0-or-later. Original Vencord plugin copyright ishizora. Sunbird port and adapter code copyright 2026 zora0x.
