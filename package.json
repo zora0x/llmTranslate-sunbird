@@ -1,0 +1,25 @@
+{
+  "name": "llmtranslate-sunbird",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LLM-powered Discord message translation for Sunbird on Discord Phoenix",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zora0x/llmTranslate-sunbird.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "check": "npm run typecheck && npm run build && npm test",
+    "release:prepare": "node scripts/build.mjs --release"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "quickjs-emscripten": "^0.32.0",
+    "typescript": "^7.1.2"
+  }
+}

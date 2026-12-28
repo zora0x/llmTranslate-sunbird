@@ -1,0 +1,200 @@
+# LLM Translate for Sunbird (Discord Phoenix)
+
+LLM-powered message translation for [Sunbird](https://github.com/sunbird-tools/sunbird), the client mod for Discord Phoenix. This is a rewrite of the Vencord userplugin `llmTranslate` by ishizora as a single JavaScript QuickJS plugin.
+
+The default pair is Indonesian → English for received messages. Any language the model understands can be used as source or target. Your own outgoing messages default to English → Indonesian, matching the original plugin; change **Outgoing target language** to `English` for Indonesian → English outgoing rewriting.
+
+## Install
+
+You need Sunbird running Discord Phoenix and its custom plugin support (the current Sunbird plugin API).
+
+### Option A — direct URL
+
+1. Open **Settings → Sunbird → Plugins**.
+2. Choose **+ URL** (called **Install from URL** in some builds).
+3. Paste:
+
+   ```
+   https://raw.githubusercontent.com/zora0x/llmTranslate-sunbird/main/dist/llmTranslate.js
+   ```
+4. Review the requested permissions and enable **LLM Translate**.
+
+The direct file URL installs immediately. Direct URL installs are **manual-update** plugins in Sunbird: install the same URL again later to replace the code. Your settings and translation cache are kept because the plugin name stays `llmTranslate`.
+
+### Option B — repository (automatic update checks)
+
+In **Settings → Sunbird → Plugins → Catalog**, choose **Add Repository** and enter:
+
+```
+zora0x/llmTranslate-sunbird
+```
+
+Sunbird reads `external.json` from the latest GitHub release. Install **LLM Translate** from the catalog. Plugins installed from a repository update from that repository in Sunbird's update flow; no manual reinstall is needed when a new release asset is published.
+
+You can also add the main-branch index directly:
+
+```
+https://raw.githubusercontent.com/zora0x/llmTranslate-sunbird/main/dist/index.json
+```
+
+The repository route is the one to use if you want update notifications and in-place updates for other people.
+
+### Option C — local file
+
+Download `dist/llmTranslate.js` and use **+ File** in the Plugins page. Local files have no update tracking.
+
+## Permissions
+
+The bundle declares:
+
+```
+// @permissions gateway http discord
+```
+
+- `gateway`: receive message events, guild channels, and message update/delete events.
+- `http`: send translation, detection, and model-list requests to the LLM provider you configure.
+- `discord`: intercept your own outgoing message POSTs for outgoing translation, and look up a channel's guild when `Only enabled scopes` is selected.
+
+Sunbird refuses an update that asks for more permissions than the installed copy until you reinstall the plugin.
+
+## Configure
+
+Open **Settings → Sunbird → Plugins → LLM Translate**. The generated settings page contains:
+
+1. **Provider** — OpenAI, Groq, OpenRouter, Gemini, DeepSeek, or Custom.
+2. **API key** — a masked Sunbird secret setting.
+3. **Auto translation model**, **Manual translation model**, **Detection model** — leave blank for the provider defaults. A manual translate uses the manual model; automatic incoming translation uses the auto model.
+4. **Incoming languages** — source defaults to `auto`, target defaults to `English`. The target is free text, so `Japanese`, `Javanese`, `Arabic`, `English`, or `en` all work.
+5. **Outgoing languages** — source defaults to `auto`, target defaults to `Indonesian`, style defaults to `casual`.
+6. **Auto-translate incoming** — master switch, default on. Per-server and per-channel opt-in is separate and defaults to off.
+7. **Outgoing auto-translate** — default off.
+8. **Preview**, **rate-limit budget**, **temperature**, and both system prompts.
+
+After entering an API key, press **Test primary provider connection**. To find a model ID, press **Fetch available models**; the result opens in a page and is cached for 10 minutes.
+
+### Enable incoming auto-translation
+
+For a server: right-click it → **Auto-Translate This Server (LLM)**.
+
+For a channel: right-click it → **Auto-Translate This Channel (LLM)**.
+
+Alternatively, press the translate button in the message box to open the **LLM Translate** quick panel. It shows the current incoming/outgoing status and has buttons for the current channel and server.
+
+Channel overrides win over server overrides. Enabling a scope also translates messages already rendered on screen; the plugin calls the accessory's `update()` for them.
+
+### Manual translation
+
+Right-click a message → **Translate with LLM**. The result appears below the message with `Translated from …`.
+
+**Clear LLM translation** hides the accessory. If the accessory shows an error, pressing **Translate with LLM** again retries it.
+
+### Outgoing auto-translation
+
+Turn on **Auto-translate outgoing messages**. When you send, the plugin catches the `POST /channels/<id>/messages` request, detects/translates the content, and either passes the original or replaces the request body before Phoenix sends it.
+
+For long or ambiguous messages, the preview offers:
+
+- **Send translation** — sends the translated text.
+- **Edit (copy translation & cancel)** — copies the translation to the clipboard, cancels the original request, and remembers that exact text for 10 minutes. Paste it into the composer, edit, and send; the unchanged copy is not translated a second time.
+- **Cancel send** — cancels the request.
+
+Sunbird exposes no draft setter, so "Edit" is a copy-and-cancel flow rather than inserting the text back into Phoenix's composer.
+
+If translation exceeds **Outgoing max wait**, the original message is sent. Phoenix itself holds an outgoing interceptor for at most 60 seconds.
+
+### Provider fallback and key pool
+
+Set **Fallback provider** and its key to retry a different provider after the primary key pool fails.
+
+**Key pool (JSON, advanced)** is a JSON array. Each item becomes another round-robin account, with the primary account first:
+
+```json
+[
+  {
+    "id": "k2",
+    "label": "Groq key 2",
+    "provider": "auto",
+    "endpoint": "",
+    "apiKey": "gsk_...",
+    "model": ""
+  }
+]
+```
+
+`provider` may be `auto`, `openai`, `groq`, `openrouter`, `gemini`, `deepseek`, or `custom`. `model` and `endpoint` may be blank for provider defaults. Keys in this JSON field are stored as plain text in Sunbird's plugin settings; delete an item to remove it.
+
+### Commands
+
+| Command | Action |
+|---|---|
+| `/llmtranslate panel` | Open quick controls |
+| `/llmtranslate status` | Show providers, models, languages, cache and current-channel scope |
+| `/llmtranslate test` | Run a primary-provider connection test |
+| `/llmtranslate models` | Fetch and display the provider's model list |
+| `/llmtranslate cache` | Clear translation, detection and model caches |
+
+## What was ported
+
+| Original Vencord feature | Sunbird version |
+|---|---|
+| Manual Translate context action and hover button | **Translate with LLM** message action; composer button opens quick controls |
+| Optional per-server/channel incoming auto-translate | Right-click server/channel menus; storage-backed overrides; already-rendered messages refresh |
+| Indonesian-source hints and universal target | Pure-TypeScript local heuristics retained; target is free text for any language; English skip gate only applies when incoming target is English |
+| Outgoing rewrite with preview and max wait | `phoenix.discord.onRequest` interceptor; async preview via `ui.choose`; fail-open to original |
+| OpenAI, Groq, OpenRouter, Gemini, DeepSeek, Custom | Same six providers, default endpoints/models, Gemini URL handling, model-list fetch, model-list page |
+| Cross-provider fallback, same-provider fallback model | Ported |
+| Round-robin key pool | Ported; configured through JSON setting |
+| Entity masking, prompt fencing, output sanitising, secret redaction | Ported |
+| Local language detection + optional remote Classify | Ported; English skip gate is target-aware |
+| Caching by message, edit timestamp, target and style | Ported to `phoenix.storage`, debounced save, 14-day TTL, 2,000-entry cap |
+| API-key / model / prompt settings | Sunbird generated settings page |
+
+### Deliberate API adaptations
+
+- **No React, CSS, DOM, `localStorage`, or `setTimeout`.** The UI uses `phoenix.ui` primitives; waits use `phoenix.sleep`.
+- **No response headers.** Sunbird's plugin `fetch` exposes status/body, not headers. The original persisted `x-ratelimit-*` diagnostics and `Retry-After` parsing cannot work; a 429 gates that key for 20 seconds, and the incoming retry budget remains configurable.
+- **Dismiss / Retry buttons.** `addMessageAccessory` renders text, not arbitrary interactive widgets. Use **Clear LLM translation** and **Translate with LLM** in the message menu.
+- **No hover bar.** Sunbird's message action is available from the message menu. The message-box translate button opens the quick panel.
+- **No prompt-reset button.** Sunbird's generated text settings are not writable by the plugin. Default prompts are in `src/settings.ts`, and `systemPrompt` / `sentSystemPrompt` remain editable.
+- **`onRequest` holds the request, not the composer.** On cancel/edit, the original request is dropped; Edit copies the translation so it can be pasted back into the composer.
+
+## Update support in Sunbird
+
+Sunbird's own source (checked 2026-12-28) separates two cases:
+
+1. **Repository plugins.** A plugin installed from a repository is recorded with that repository in `plugin-sources.json`. The update check fetches the repository index, compares the listed SHA-256/version with the installed copy, and applies changed plugins over-the-air. This is what Option B uses. Update a release by bumping `version`, building, and publishing `llmTranslate.js` + `external.json` release assets.
+2. **Direct URL / file plugins.** Sunbird does not record a direct file URL as a self-update source. Reinstall the direct URL to update. It is a replacement of the same plugin name, so settings and storage remain.
+
+The upstream code for this is in [`repos.rs`](https://github.com/sunbird-tools/sunbird/blob/main/crates/runtime/src/repos.rs) and [`update.rs`](https://github.com/sunbird-tools/sunbird/blob/main/crates/runtime/src/update.rs).
+
+## Build and test
+
+Requires Node.js 22+.
+
+```sh
+npm install
+npm run check
+```
+
+- `npm run typecheck` checks against Sunbird's current `phoenix.d.ts`.
+- `npm run build` produces `dist/llmTranslate.js`, `dist/index.json`, `dist/external.json`.
+- `npm test` runs Node unit tests plus the actual bundled plugin inside **QuickJS** with an in-memory mock of Sunbird's `phoenix` API (settings, storage, fetch, UI registration, gateway hooks, Discord outgoing interceptor, and preview choices).
+
+Live verification in Discord Phoenix requires Sunbird and a Phoenix build; the automated suite uses the documented plugin API and an in-memory mock host.
+
+## Publishing an update
+
+1. Bump `version` in `package.json`.
+2. Run `npm run check` and `npm run build`.
+3. Commit `src`, `tests`, `dist/llmTranslate.js`, `dist/index.json`, `dist/external.json`, `package.json`, and `package-lock.json`.
+4. Create/publish a GitHub release tagged for the new version and upload `dist/llmTranslate.js`, `dist/external.json`, and `dist/index.json` as release assets.
+
+Repository users get the new release on the next update check; direct URL users reinstall the raw main URL.
+
+The included `.github/workflows/release.yml` does step 4 automatically when a GitHub release is published (or when run manually with a release tag). The tag must match `package.json`'s `version` without the leading `v`.
+
+## License and credits
+
+GPL-3.0-or-later. Original Vencord plugin copyright ishizora. Sunbird port and adapter code copyright 2026 zora0x.
+
+Sunbird's `phoenix.d.ts` (included for type checking) is EUPL-1.2; its license text is in `licenses/Sunbird-EUPL-1.2.txt`. See `THIRD_PARTY_NOTICES.md`.
