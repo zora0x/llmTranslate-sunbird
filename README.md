@@ -87,6 +87,16 @@ Leave the model fields blank to use these. Set the API key and **Provider** firs
 
 Earlier `1.0.0` builds used model defaults that have since been retired, deprecated, or moved behind enterprise plans (for example Gemini 2.5 Flash, Groq Llama 3.3, DeepSeek `deepseek-chat`, and OpenAI GPT-4.1). Those IDs can still be typed manually if your provider keeps them available, but rely on **Fetch available models** for current IDs.
 
+### Free and accuracy-focused choices (checked 2026-12-28)
+
+- **Best free starting point for Indonesian → English:** Gemini. Use `gemini-3.5-flash-lite` for automatic translation and `gemini-3.8-flash` for manual translation or hard messages. Both list a free tier on Google's pricing page. Free-tier prompts are used to improve Google's products, and actual rate limits are shown per project in AI Studio.
+- **Free fallback / second key:** Groq's Free Plan lists `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, and `qwen/qwen3.8-27b`. At the time of writing, `openai/gpt-oss-120b` is listed at 10 RPM, 100 RPD, 8K TPM, and 200K TPD. That is a useful fallback but tight for constant auto-translation.
+- **Free experimentation:** OpenRouter models ending in `:free` can be selected by model ID. Current examples include `nvidia/nemotron-3-ultra-550b-a55b:free`, `z-ai/glm-5.3:free`, and `google/gemma-4-31b-it:free`. OpenRouter's documented free-model limits are 20 requests/minute, 50 requests/day for accounts with less than 10 credits purchased, and 1,000/day after 10 credits. Free-model availability changes frequently.
+- **Paid but low-cost:** OpenAI `gpt-6-luna` (auto) / `gpt-6.1-terra` (manual); DeepSeek `deepseek-flash` / `deepseek-v4-pro`; OpenRouter's paid variants of the same models. These are choices for accuracy and capacity evaluation, not a guaranteed ranking.
+- **Local/free:** Choose **Custom** and point at any OpenAI-compatible local server. No provider bill, but quality and speed depend on the local model and this Mac's 16 GB memory; a cloud Flash model is likely more accurate.
+
+There is no provider-neutral accuracy score for Indonesian Discord slang. Test on 20–30 real messages from your server, compare the same prompt across two providers, then enable auto-translate broadly. Start with **Ambiguous incoming language = Classify** for better recall of short Indonesian slang, and leave **Send recent conversation context** off until you need pronouns resolved.
+
 ### Enable incoming auto-translation
 
 For a server: right-click it → **Auto-Translate This Server (LLM)**.
