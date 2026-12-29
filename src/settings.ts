@@ -274,7 +274,7 @@ export function defineSettings(actions: SettingsActions) {
         localTinyTranslate: {
             type: "switch",
             title: "Local TinyTranslate (Indonesian → English)",
-            description: "Experimental on-device mode, on by default. After installing, accept Sunbird's native-code prompt; the plugin downloads a 48 MB helper with the ID→EN model packs automatically. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+            description: "Experimental on-device mode, on by default. After accepting Sunbird's native-code prompt, the ~48 MB helper downloads lazily on first eligible Indonesian→English use; no startup download. Includes a small slang clean-up layer. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
             default: true,
             onChange: changed("local")
         },

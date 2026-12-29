@@ -27,7 +27,8 @@ import {
     type RequestPurpose
 } from "./core/providers";
 import type { ApiAccount, ConcreteProvider, LanguageDecision, ProviderId, TranslationValue } from "./core/types";
-import { localEngineReady, translateLocalIdEn } from "./local-engine";
+import { ensureLocalEngine, localEngineError, localEngineReady, translateLocalIdEn } from "./local-engine";
+import { normalizeLocalSlang } from "./local-slang";
 import { getMessageContent, type MessageLike } from "./message";
 import { current } from "./settings-store";
 
@@ -276,9 +277,9 @@ function isIndonesianSourceHint(source: string): boolean {
     return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
 }
 
-function canUseLocalIdEn(kind: "received" | "sent", text: string): boolean {
+function localRouteEligible(kind: "received" | "sent", text: string): boolean {
     const settings = current();
-    if (!settings.localTinyTranslate || !localEngineReady()) return false;
+    if (!settings.localTinyTranslate) return false;
     if (!isEnglishTarget(kind)) return false;
     if (!hasTranslatableText(text)) return false;
 
@@ -289,7 +290,7 @@ function canUseLocalIdEn(kind: "received" | "sent", text: string): boolean {
 
 /** Whether a message has any engine that can translate it: a remote provider or the local ID→EN helper. */
 export function canTranslateContent(kind: "received" | "sent", text: string): boolean {
-    return isProviderConfigured() || canUseLocalIdEn(kind, text);
+    return isProviderConfigured() || localRouteEligible(kind, text);
 }
 
 export function getModelForMode(mode: RequestMode): string {
@@ -644,8 +645,14 @@ async function requestTranslation(
     // TinyTranslate is a dedicated Indonesian→English model. It runs locally
     // after the user enables the setting and accepts Sunbird's native warning;
     // every other language pair and mode stays on the configured LLM.
-    if (canUseLocalIdEn(kind, text)) {
-        const localOutput = translateLocalIdEn(masked);
+    if (localRouteEligible(kind, text)) {
+        const ready = localEngineReady() || await ensureLocalEngine();
+        if (!ready && !isProviderConfigured()) {
+            throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
+        }
+    }
+    if (localRouteEligible(kind, text) && localEngineReady()) {
+        const localOutput = translateLocalIdEn(normalizeLocalSlang(masked));
         if (localOutput) {
             return {
                 sourceLanguage: "Indonesian",

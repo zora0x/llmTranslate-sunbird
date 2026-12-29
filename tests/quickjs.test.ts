@@ -19,7 +19,7 @@ before(async () => {
 class Vm {
     private constructor(private runtime: any, private ctx: any) {}
 
-    static async create(storage?: Record<string, unknown>): Promise<Vm> {
+    static async create(storage?: Record<string, unknown>, keepLocalSetting = false): Promise<Vm> {
         const runtime = QuickJS.newRuntime();
         const ctx = runtime.newContext();
         const vm = new Vm(runtime, ctx);
@@ -28,7 +28,7 @@ class Vm {
         vm.eval(pluginSource);
         // Existing tests exercise remote-provider paths. Keep the local helper off
         // unless a test explicitly enables it (or set localTinyTranslate true).
-        vm.eval(`__mock.state.settingValues.localTinyTranslate = false`);
+        if (!keepLocalSetting) vm.eval(`__mock.state.settingValues.localTinyTranslate = false`);
         vm.drain();
         return vm;
     }
@@ -295,6 +295,25 @@ test("local TinyTranslate loads through Sunbird native and translates Indonesian
         assert.equal(snap.nativeCalls.length, 1);
         assert.equal(snap.nativeCalls[0].name, "tt_translate_id_en");
         assert.match(snap.nativeCalls[0].text, /^gw gak bisa buka ini ⟦0⟧$/);
+    } finally {
+        vm.dispose();
+    }
+});
+
+test("local TinyTranslate stays lazy at startup and loads on first eligible message", async () => {
+    const vm = await Vm.create(undefined, true);
+    try {
+        assert.equal(vm.snapshot().nativeLoads.length, 0, "startup must not download the helper");
+        vm.json(`__mock.state.localReply = "Lazy local translation"`);
+        vm.json(`__mock.runMenuAction("Auto-Translate This Channel (LLM)", {id:"100",target:"channel",channelId:"100",guildId:"200",currentUserId:"300"})`);
+        const msg = message("m-lazy", "gw gak bisa buka ini bg");
+        vm.json(`__mock.renderAccessory(${JSON.stringify(msg)})`);
+        vm.drain();
+        const rendered = vm.json(`__mock.renderAccessory(${JSON.stringify(msg)})`);
+        assert.equal(rendered.text, "Lazy local translation\n-# Translated from Indonesian");
+        const snap = vm.snapshot();
+        assert.equal(snap.nativeLoads.length, 1);
+        assert.equal(snap.fetchCalls.length, 0);
     } finally {
         vm.dispose();
     }

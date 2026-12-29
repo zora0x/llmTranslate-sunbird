@@ -9,6 +9,7 @@ import { isTranslationEnabled, shouldPreviewOutgoing } from "../src/core/gating"
 import { createLimiter } from "../src/core/limiter";
 import { rotate } from "../src/core/pool";
 import { buildUserContent, MSG_CLOSE, MSG_OPEN } from "../src/core/prompts";
+import { normalizeLocalSlang } from "../src/local-slang";
 import {
     friendlyTranslationError,
     getResolvedEndpoint,
@@ -114,4 +115,12 @@ test("round-robin, limiter, cooldown, and same-text filtering", async () => {
     }));
     assert.equal(peak, 2);
     assert.equal(isEffectivelySame("Halo, apa kabar!!", "halo, apa kabar?"), true);
+});
+
+test("local slang cleanup is narrow and leaves ordinary Indonesian alone", () => {
+    assert.equal(normalizeLocalSlang("gw mah cuma bisa gas tipis-tipis"), "gw mah cuma bisa pelan-pelan saja");
+    assert.equal(normalizeLocalSlang("gas terus sampe moon"), "teruskan sampai moon");
+    assert.equal(normalizeLocalSlang("dah dulu ya, mau bobok"), "sampai jumpa ya, mau tidur");
+    assert.equal(normalizeLocalSlang("gg baru aja mint dapet rare"), "gg baru saja mint dan dapat rare");
+    assert.equal(normalizeLocalSlang("halo semua apa kabar?"), "halo semua apa kabar?");
 });

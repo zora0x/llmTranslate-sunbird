@@ -1,10 +1,12 @@
 // Sunbird native helper for the Sunbird LLM Translate plugin.
-// Embeds TinyTranslate's Indonesian<->English packs and exposes the
+// Embeds TinyTranslate's Indonesian->English packs and exposes the
 // `phoenix.native.call` callback ABI. GPL-3.0-or-later.
 
 use std::{
     ffi::c_void,
+    fs,
     io::Read,
+    path::PathBuf,
     sync::OnceLock,
 };
 
@@ -14,6 +16,7 @@ use tinytranslate::{TranslateOptions, Translator};
 type Reply = unsafe extern "C" fn(*mut c_void, *const u8, usize);
 
 static ENGINE: OnceLock<Result<Translator, String>> = OnceLock::new();
+const CACHE_DIR: &str = "llmtranslate-tt-0.2.0-id-en-v1";
 
 fn gunzip(bytes: &'static [u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
@@ -23,14 +26,30 @@ fn gunzip(bytes: &'static [u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn load_engine() -> Result<Translator, String> {
-    let core = gunzip(include_bytes!("../packs/core.ttpack.gz"))?;
-    let id = gunzip(include_bytes!("../packs/id.ttpack.gz"))?;
-    let id_in = gunzip(include_bytes!("../packs/id_in.ttpack.gz"))?;
-    let en = gunzip(include_bytes!("../packs/en.ttpack.gz"))?;
-    let en_out = gunzip(include_bytes!("../packs/en_out.ttpack.gz"))?;
+fn extract_pack(dir: &PathBuf, name: &str, compressed: &'static [u8]) -> Result<PathBuf, String> {
+    let path = dir.join(name);
+    let expected = gunzip(compressed)?;
+    if fs::metadata(&path).is_ok_and(|meta| meta.len() as usize == expected.len()) {
+        return Ok(path);
+    }
+    let temporary = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    fs::write(&temporary, &expected).map_err(|error| format!("write {name}: {error}"))?;
+    fs::rename(&temporary, &path).map_err(|error| format!("save {name}: {error}"))?;
+    Ok(path)
+}
 
-    let mut id_en = Translator::from_bytes(&core, &id, &id_in, &en, &en_out)
+fn load_engine() -> Result<Translator, String> {
+    // TinyTranslate's file loader streams tensors so peak memory stays lower
+    // than keeping every decompressed pack in Rust buffers at once.
+    let dir = std::env::temp_dir().join(CACHE_DIR);
+    fs::create_dir_all(&dir).map_err(|error| format!("create cache dir: {error}"))?;
+    let core = extract_pack(&dir, "core.ttpack", include_bytes!("../packs/core.ttpack.gz"))?;
+    let id = extract_pack(&dir, "id.ttpack", include_bytes!("../packs/id.ttpack.gz"))?;
+    let id_in = extract_pack(&dir, "id_in.ttpack", include_bytes!("../packs/id_in.ttpack.gz"))?;
+    let en = extract_pack(&dir, "en.ttpack", include_bytes!("../packs/en.ttpack.gz"))?;
+    let en_out = extract_pack(&dir, "en_out.ttpack", include_bytes!("../packs/en_out.ttpack.gz"))?;
+
+    let mut id_en = Translator::load_files(core, id, id_in, en, en_out)
         .map_err(|error| format!("id->en load: {error}"))?;
 
     let threads = std::thread::available_parallelism()
@@ -79,6 +98,10 @@ fn translate(
     let options = TranslateOptions {
         beam: 4,
         is_html: false,
+        // Tested TinyTranslate's informal register bit: it fixed a couple of
+        // phrase endings but caused regressions such as "rugpull" -> "rugbull"
+        // and "rame banget" -> "super busty". Keep the model's default control.
+        ctrl_mask: 0,
         ..Default::default()
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

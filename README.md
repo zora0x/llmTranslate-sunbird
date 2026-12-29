@@ -45,11 +45,13 @@ Download `dist/llmTranslate.js` and use **+ File** in the Plugins page. Local fi
 
 ### Integrated TinyTranslate on macOS Apple Silicon
 
-No separate server, terminal setup, model download, or native install is needed. After installing the plugin, Sunbird shows its native-code permission prompt; choose **Allow Native Code**. Sunbird reloads the plugin and the plugin's own `phoenix.native.load` call downloads and SHA-256-verifies the 48 MB helper from the matching GitHub release. The helper embeds TinyTranslate's Indonesian → English packs and initializes in about 0.2 seconds. The **Local TinyTranslate** setting is on by default.
+No separate server, terminal setup, model download, or native install is needed. After installing the plugin, Sunbird shows its native-code permission prompt; choose **Allow Native Code**. Sunbird reloads the plugin. The helper loads lazily on the first eligible Indonesian → English translation (or when you toggle **Local TinyTranslate** on): the plugin calls `phoenix.native.load`, Sunbird downloads and SHA-256-verifies the ~48 MB helper from the matching GitHub release, and the helper extracts/stream-loads TinyTranslate's packs. The **Local TinyTranslate** setting is on by default.
+
+v1.2.0 loads the helper lazily (no startup download if unused), streams the packs through TinyTranslate's file loader to lower peak memory, and adds a tiny built-in slang clean-up layer (for example `gas tipis-tipis`, `gas terus sampe moon`, `dah dulu … mau bobok`, `baru aja mint dapet rare`). The informal TinyTranslate control bit was tested and rejected: it caused regressions such as `rugpull → rugbull` and `rame banget → super busty`.
 
 The helper is macOS Apple Silicon only in this release. On other platforms, or if native permission is declined or the helper fails to load, the plugin falls back to the configured remote LLM provider for every translation. The status page and quick panel report the local helper state.
 
-**Updating from v1.0.x:** v1.1.0 adds the `native` permission. Sunbird refuses an in-place update that gains a permission, so remove and reinstall **LLM Translate** once from the repository. Settings and cache can be re-entered after reinstall. Fresh v1.1.0 installs just approve the native-code prompt.
+**Updating:** v1.0.x users must remove and reinstall once because v1.1.0 added the `native` permission; settings are cleared by uninstall, while storage/cache remain. Existing v1.1.0 users can update to v1.2.0 in place, but the helper hash changed, so the first local translation shows Sunbird's **Let llmTranslate run new native code?** prompt; accept it, and retry if that first attempt fell back. Fresh installs just accept the permission prompt.
 
 ### Phone (Android and iOS)
 
@@ -87,7 +89,7 @@ Open **Settings → Sunbird → Plugins → LLM Translate**. The generated setti
 4. **Incoming languages** — source defaults to `auto`, target defaults to `English`. The target is free text, so `Japanese`, `Javanese`, `Arabic`, `English`, or `en` all work.
 5. **Outgoing languages** — source defaults to `auto`, target defaults to `Indonesian`, style defaults to `casual`.
 6. **Auto-translate incoming** — master switch, default on. Per-server and per-channel opt-in is separate and defaults to off.
-7. **Local TinyTranslate (Indonesian → English)** — default on. Uses the downloaded helper for Indonesian → English only when the target is English and the source is Indonesian explicitly or auto-detected. Outgoing translation, other languages, and local failures use the configured LLM provider. Works without an API key for this one language pair.
+7. **Local TinyTranslate (Indonesian → English)** — default on, lazy-loaded on first use. Uses the downloaded helper only when the target is English and the source is Indonesian explicitly or auto-detected. A small built-in slang clean-up handles a few tested Discord/crypto idioms before TinyTranslate. Outgoing translation, other languages, and local failures use the configured LLM provider. Works without an API key for this one language pair.
 8. **Outgoing auto-translate** — default off.
 9. **Preview**, **rate-limit budget**, **temperature**, and both system prompts.
 
@@ -197,7 +199,7 @@ Set **Fallback provider** and its key to retry a different provider after the pr
 | Local language detection + optional remote Classify | Ported; English skip gate is target-aware |
 | Caching by message, edit timestamp, target and style | Ported to `phoenix.storage`, debounced save, 14-day TTL, 2,000-entry cap |
 | API-key / model / prompt settings | Sunbird generated settings page |
-| Integrated TinyTranslate | ID→EN local helper via `phoenix.native`, downloaded/verified automatically; remote LLM remains the fallback |
+| Integrated TinyTranslate | ID→EN local helper via `phoenix.native`, lazily downloaded/verified automatically, stream-loaded packs, small slang clean-up; remote LLM remains the fallback |
 
 ### Deliberate API adaptations
 

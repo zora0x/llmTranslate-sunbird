@@ -1,5 +1,5 @@
 // @description LLM message translation for Discord Phoenix: OpenAI-compatible providers, incoming and outgoing translation, Indonesian ↔ English and any other language.
-// @version 1.1.0
+// @version 1.2.0
 // @author ishizora (original Vencord plugin); zora0x (Sunbird port)
 // @permissions gateway http discord native
 "use strict";
@@ -892,13 +892,14 @@
   }
 
   // src/local-native-release.ts
-  var LOCAL_NATIVE_URL = "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.1.0/tt-shim-macos-arm64.dylib";
-  var LOCAL_NATIVE_SHA256 = "6b99cbf5d9c99a9610d97327ff10bcb18f7b8762b1412e26ee8cd4ee8ee1e9d0";
+  var LOCAL_NATIVE_URL = "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.2.0/tt-shim-macos-arm64.dylib";
+  var LOCAL_NATIVE_SHA256 = "34c02a7ff419676acc2e439b316e4394bf415ee58aa1a4860929f98304ee3c3d";
 
   // src/local-engine.ts
   var libraryId = null;
   var loadPromise = null;
   var lastError = null;
+  var loadFailed = false;
   function errorText(error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -907,6 +908,12 @@
   }
   function localEngineError() {
     return lastError;
+  }
+  function resetLocalEngineRetry() {
+    if (libraryId === null) {
+      loadFailed = false;
+      lastError = null;
+    }
   }
   function localEngineStatus() {
     if (libraryId !== null) return "ready";
@@ -927,6 +934,7 @@
       return false;
     }
     if (loadPromise) return loadPromise;
+    if (loadFailed) return false;
     const native = phoenix.native;
     lastError = null;
     loadPromise = native.load(LOCAL_NATIVE_URL, LOCAL_NATIVE_SHA256).then((id) => {
@@ -934,6 +942,7 @@
       return true;
     }).catch((error) => {
       lastError = errorText(error);
+      loadFailed = true;
       return false;
     }).finally(() => {
       loadPromise = null;
@@ -953,6 +962,21 @@
       lastError = errorText(error);
       return void 0;
     }
+  }
+
+  // src/local-slang.ts
+  var LOCAL_SLANG_RULES = [
+    [/\bgas\s+tipis(?:\s*-\s*|\s*)tipis\b/gi, "pelan-pelan saja"],
+    [/\bgas\s+tipis2\b/gi, "pelan-pelan saja"],
+    [/\bgas\s+terus\s+(?:sampe|sampai)\s+moon\b/gi, "teruskan sampai moon"],
+    [/\bdah\s+dulu\b/gi, "sampai jumpa"],
+    [/\bmau\s+bobok\b/gi, "mau tidur"],
+    [/\bbaru\s+aja\s+mint\s+dapet\s+rare\b/gi, "baru saja mint dan dapat rare"]
+  ];
+  function normalizeLocalSlang(text) {
+    let out = text;
+    for (const [pattern, replacement] of LOCAL_SLANG_RULES) out = out.replace(pattern, replacement);
+    return out;
   }
 
   // src/message.ts
@@ -1140,9 +1164,9 @@
     const value = source.trim().toLowerCase().replace(/[\s_-]+/g, " ");
     return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
   }
-  function canUseLocalIdEn(kind, text) {
+  function localRouteEligible(kind, text) {
     const settings2 = current();
-    if (!settings2.localTinyTranslate || !localEngineReady()) return false;
+    if (!settings2.localTinyTranslate) return false;
     if (!isEnglishTarget(kind)) return false;
     if (!hasTranslatableText(text)) return false;
     const source = getSourceLanguage(kind);
@@ -1150,7 +1174,7 @@
     return guessLanguageName(text) === "Indonesian";
   }
   function canTranslateContent(kind, text) {
-    return isProviderConfigured() || canUseLocalIdEn(kind, text);
+    return isProviderConfigured() || localRouteEligible(kind, text);
   }
   function buildRequestPayload(config, purpose, model, systemPrompt, userContent, temperature) {
     if (config.provider === "gemini") {
@@ -1415,8 +1439,14 @@
     if (!hasTranslatableText(masked)) {
       return { sourceLanguage: targetLanguage, text };
     }
-    if (canUseLocalIdEn(kind, text)) {
-      const localOutput = translateLocalIdEn(masked);
+    if (localRouteEligible(kind, text)) {
+      const ready = localEngineReady() || await ensureLocalEngine();
+      if (!ready && !isProviderConfigured()) {
+        throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
+      }
+    }
+    if (localRouteEligible(kind, text) && localEngineReady()) {
+      const localOutput = translateLocalIdEn(normalizeLocalSlang(masked));
       if (localOutput) {
         return {
           sourceLanguage: "Indonesian",
@@ -1900,7 +1930,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       localTinyTranslate: {
         type: "switch",
         title: "Local TinyTranslate (Indonesian → English)",
-        description: "Experimental on-device mode, on by default. After installing, accept Sunbird's native-code prompt; the plugin downloads a 48 MB helper with the ID→EN model packs automatically. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+        description: "Experimental on-device mode, on by default. After accepting Sunbird's native-code prompt, the ~48 MB helper downloads lazily on first eligible Indonesian→English use; no startup download. Includes a small slang clean-up layer. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
         default: true,
         onChange: changed("local")
       },
@@ -2192,6 +2222,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     if (kind === "local") {
       clearAllTranslationCaches();
       resetIncomingViews();
+      resetLocalEngineRetry();
       if (settings.localTinyTranslate) startLocalEngine(true);
       refreshQuickPanel();
       return;
@@ -2851,7 +2882,6 @@ ${translated}`,
       preparedDrafts.clear();
       accessory = void 0;
     });
-    if (settings.localTinyTranslate) startLocalEngine(false);
   }
   initialize();
 })();

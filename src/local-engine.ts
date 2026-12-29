@@ -9,6 +9,7 @@ import { LOCAL_NATIVE_SHA256, LOCAL_NATIVE_URL } from "./local-native-release";
 let libraryId: number | null = null;
 let loadPromise: Promise<boolean> | null = null;
 let lastError: string | null = null;
+let loadFailed = false;
 
 function errorText(error: unknown) {
     return error instanceof Error ? error.message : String(error);
@@ -20,6 +21,13 @@ export function localEngineReady() {
 
 export function localEngineError() {
     return lastError;
+}
+
+export function resetLocalEngineRetry() {
+    if (libraryId === null) {
+        loadFailed = false;
+        lastError = null;
+    }
 }
 
 export function localEngineStatus(): string {
@@ -46,6 +54,7 @@ export async function ensureLocalEngine(): Promise<boolean> {
         return false;
     }
     if (loadPromise) return loadPromise;
+    if (loadFailed) return false;
 
     const native = phoenix.native;
     lastError = null;
@@ -56,6 +65,7 @@ export async function ensureLocalEngine(): Promise<boolean> {
         })
         .catch(error => {
             lastError = errorText(error);
+            loadFailed = true;
             return false;
         })
         .finally(() => {

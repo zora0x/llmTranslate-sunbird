@@ -11,7 +11,7 @@ import { isTranslationEnabled as isTranslationEnabledPure } from "./core/gating"
 import { friendlyTranslationError } from "./core/providers";
 import type { LanguageDecision, TranslationValue } from "./core/types";
 import * as engine from "./engine";
-import { ensureLocalEngine, localEngineError, localEngineStatus } from "./local-engine";
+import { ensureLocalEngine, localEngineError, localEngineStatus, resetLocalEngineRetry } from "./local-engine";
 import { getMessageContent, type MessageLike } from "./message";
 import { defineSettings, type SettingsChangeKind } from "./settings";
 import { setCurrentSettings } from "./settings-store";
@@ -241,6 +241,7 @@ function handleSettingChanged(kind: SettingsChangeKind) {
     if (kind === "local") {
         engine.clearAllTranslationCaches();
         resetIncomingViews();
+        resetLocalEngineRetry();
         if (settings.localTinyTranslate) startLocalEngine(true);
         refreshQuickPanel();
         return;
@@ -947,7 +948,6 @@ function initialize() {
         preparedDrafts.clear();
         accessory = undefined;
     });
-    if (settings.localTinyTranslate) startLocalEngine(false);
 }
 
 initialize();
