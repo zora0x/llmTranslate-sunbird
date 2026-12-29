@@ -14,7 +14,7 @@ const banner = [
     `// @description ${description}`,
     `// @version ${version}`,
     `// @author ${author}`,
-    "// @permissions gateway http discord"
+    "// @permissions gateway http discord native"
 ].join("\n");
 
 const outdir = resolve(root, "dist");

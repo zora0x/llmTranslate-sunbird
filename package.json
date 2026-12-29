@@ -1,6 +1,6 @@
 {
   "name": "llmtranslate-sunbird",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "LLM-powered Discord message translation for Sunbird on Discord Phoenix",
   "license": "GPL-3.0-or-later",
@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "native:build": "bash scripts/build-native.sh",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
     "check": "npm run typecheck && npm run build && npm test",

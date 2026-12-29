@@ -27,6 +27,7 @@ import {
     type RequestPurpose
 } from "./core/providers";
 import type { ApiAccount, ConcreteProvider, LanguageDecision, ProviderId, TranslationValue } from "./core/types";
+import { localEngineReady, translateLocalIdEn } from "./local-engine";
 import { getMessageContent, type MessageLike } from "./message";
 import { current } from "./settings-store";
 
@@ -268,6 +269,27 @@ export function getEffectiveProvider(scope: "primary" | "fallback"): ConcretePro
 
 export function isProviderConfigured(): boolean {
     return resolveProviderConfig("primary") !== null || parseApiAccounts().some(account => resolveAccountConfig(account) !== null);
+}
+
+function isIndonesianSourceHint(source: string): boolean {
+    const value = source.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
+}
+
+function canUseLocalIdEn(kind: "received" | "sent", text: string): boolean {
+    const settings = current();
+    if (!settings.localTinyTranslate || !localEngineReady()) return false;
+    if (!isEnglishTarget(kind)) return false;
+    if (!hasTranslatableText(text)) return false;
+
+    const source = getSourceLanguage(kind);
+    if (source.trim().toLowerCase() !== "auto") return isIndonesianSourceHint(source);
+    return guessLanguageName(text) === "Indonesian";
+}
+
+/** Whether a message has any engine that can translate it: a remote provider or the local ID→EN helper. */
+export function canTranslateContent(kind: "received" | "sent", text: string): boolean {
+    return isProviderConfigured() || canUseLocalIdEn(kind, text);
 }
 
 export function getModelForMode(mode: RequestMode): string {
@@ -617,6 +639,19 @@ async function requestTranslation(
     const { masked, tokens } = maskEntities(text);
     if (!hasTranslatableText(masked)) {
         return { sourceLanguage: targetLanguage, text };
+    }
+
+    // TinyTranslate is a dedicated Indonesian→English model. It runs locally
+    // after the user enables the setting and accepts Sunbird's native warning;
+    // every other language pair and mode stays on the configured LLM.
+    if (canUseLocalIdEn(kind, text)) {
+        const localOutput = translateLocalIdEn(masked);
+        if (localOutput) {
+            return {
+                sourceLanguage: "Indonesian",
+                text: restoreEntities(sanitizeTranslationOutput(localOutput), tokens)
+            };
+        }
     }
 
     const systemPrompt = tokens.length ? `${baseSystemPrompt}\n${PLACEHOLDER_NOTE}` : baseSystemPrompt;

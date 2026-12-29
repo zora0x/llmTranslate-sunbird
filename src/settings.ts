@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-export type SettingsChangeKind = "provider" | "incoming" | "outgoing";
+export type SettingsChangeKind = "provider" | "incoming" | "outgoing" | "local";
 
 export interface SettingsActions {
     onChanged(kind: SettingsChangeKind): void;
@@ -270,6 +270,13 @@ export function defineSettings(actions: SettingsActions) {
             description: "Send one nearby incoming message as reference-only context. This shares other people's messages with your LLM provider. Off by default; never sent for your outgoing translations.",
             default: false,
             onChange: changed("incoming")
+        },
+        localTinyTranslate: {
+            type: "switch",
+            title: "Local TinyTranslate (Indonesian → English)",
+            description: "Experimental on-device mode, on by default. After installing, accept Sunbird's native-code prompt; the plugin downloads a 48 MB helper with the ID→EN model packs automatically. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+            default: true,
+            onChange: changed("local")
         },
 
         autoTranslateSent: {

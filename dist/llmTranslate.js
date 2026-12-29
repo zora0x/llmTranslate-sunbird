@@ -1,7 +1,7 @@
 // @description LLM message translation for Discord Phoenix: OpenAI-compatible providers, incoming and outgoing translation, Indonesian ↔ English and any other language.
-// @version 1.0.1
+// @version 1.1.0
 // @author ishizora (original Vencord plugin); zora0x (Sunbird port)
-// @permissions gateway http discord
+// @permissions gateway http discord native
 "use strict";
 (() => {
   // src/core/detection.ts
@@ -891,6 +891,70 @@
     return lines.join("\n");
   }
 
+  // src/local-native-release.ts
+  var LOCAL_NATIVE_URL = "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.1.0/tt-shim-macos-arm64.dylib";
+  var LOCAL_NATIVE_SHA256 = "6b99cbf5d9c99a9610d97327ff10bcb18f7b8762b1412e26ee8cd4ee8ee1e9d0";
+
+  // src/local-engine.ts
+  var libraryId = null;
+  var loadPromise = null;
+  var lastError = null;
+  function errorText(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  function localEngineReady() {
+    return libraryId !== null;
+  }
+  function localEngineError() {
+    return lastError;
+  }
+  function localEngineStatus() {
+    if (libraryId !== null) return "ready";
+    if (phoenix.platform !== "macos") return "unavailable on this platform (macOS Apple Silicon helper only)";
+    if (!phoenix.native) return "native permission not granted";
+    if (loadPromise) return "downloading helper…";
+    if (lastError) return `unavailable: ${lastError}`;
+    return "not started";
+  }
+  async function ensureLocalEngine() {
+    if (libraryId !== null) return true;
+    if (phoenix.platform !== "macos") {
+      lastError = "TinyTranslate helper currently supports macOS Apple Silicon only";
+      return false;
+    }
+    if (!phoenix.native) {
+      lastError = "Native permission is not granted. Accept Sunbird's native-code prompt or reload the plugin.";
+      return false;
+    }
+    if (loadPromise) return loadPromise;
+    const native = phoenix.native;
+    lastError = null;
+    loadPromise = native.load(LOCAL_NATIVE_URL, LOCAL_NATIVE_SHA256).then((id) => {
+      libraryId = id;
+      return true;
+    }).catch((error) => {
+      lastError = errorText(error);
+      return false;
+    }).finally(() => {
+      loadPromise = null;
+    });
+    return loadPromise;
+  }
+  function translateLocalIdEn(text) {
+    if (libraryId === null) return void 0;
+    try {
+      const output = phoenix.native?.call(libraryId, "tt_translate_id_en", text);
+      if (output === void 0) {
+        lastError = "TinyTranslate returned no translation";
+        return void 0;
+      }
+      return output;
+    } catch (error) {
+      lastError = errorText(error);
+      return void 0;
+    }
+  }
+
   // src/message.ts
   function getMessageContent(message) {
     if (!message) return "";
@@ -1071,6 +1135,22 @@
   }
   function isProviderConfigured() {
     return resolveProviderConfig("primary") !== null || parseApiAccounts().some((account) => resolveAccountConfig(account) !== null);
+  }
+  function isIndonesianSourceHint(source) {
+    const value = source.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+    return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
+  }
+  function canUseLocalIdEn(kind, text) {
+    const settings2 = current();
+    if (!settings2.localTinyTranslate || !localEngineReady()) return false;
+    if (!isEnglishTarget(kind)) return false;
+    if (!hasTranslatableText(text)) return false;
+    const source = getSourceLanguage(kind);
+    if (source.trim().toLowerCase() !== "auto") return isIndonesianSourceHint(source);
+    return guessLanguageName(text) === "Indonesian";
+  }
+  function canTranslateContent(kind, text) {
+    return isProviderConfigured() || canUseLocalIdEn(kind, text);
   }
   function buildRequestPayload(config, purpose, model, systemPrompt, userContent, temperature) {
     if (config.provider === "gemini") {
@@ -1282,7 +1362,7 @@
     return line;
   }
   async function classifyLanguageRemotely(text) {
-    let lastError;
+    let lastError2;
     const systemPrompt = [
       "Classify whether a Discord message is already natural English or should be treated as non-English for translation.",
       "Reply with exactly one token:",
@@ -1295,10 +1375,10 @@
         const raw = (await executeProviderRequest(config, "detection", model, systemPrompt, text, 0)).toLowerCase();
         return raw === "english" || raw === "non-english" || raw === "ambiguous" ? raw : "ambiguous";
       } catch (error) {
-        lastError = error instanceof Error ? error : new Error("Language detection failed");
+        lastError2 = error instanceof Error ? error : new Error("Language detection failed");
       }
     }
-    throw lastError ?? new Error("Language detection failed");
+    throw lastError2 ?? new Error("Language detection failed");
   }
   async function detectLanguageSmart(text, kind) {
     const settings2 = current();
@@ -1335,6 +1415,15 @@
     if (!hasTranslatableText(masked)) {
       return { sourceLanguage: targetLanguage, text };
     }
+    if (canUseLocalIdEn(kind, text)) {
+      const localOutput = translateLocalIdEn(masked);
+      if (localOutput) {
+        return {
+          sourceLanguage: "Indonesian",
+          text: restoreEntities(sanitizeTranslationOutput(localOutput), tokens)
+        };
+      }
+    }
     const systemPrompt = tokens.length ? `${baseSystemPrompt}
 ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     const detectedSource = sourceHint && sourceHint !== "auto" ? sourceHint : guessLanguageName(text);
@@ -1351,7 +1440,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     const isBackground = kind !== "sent";
     const budget = Math.max(0, settings2.rateLimitRetryBudgetSeconds || 0);
     const deadline = isBackground ? Date.now() + budget * 1e3 : 0;
-    let lastError;
+    let lastError2;
     for (; ; ) {
       let sawRateLimit = false;
       let soonestOpen = Infinity;
@@ -1360,7 +1449,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
         if (openAt > Date.now()) {
           sawRateLimit = true;
           soonestOpen = Math.min(soonestOpen, openAt);
-          if (!lastError) lastError = new RateLimitError(`Rate limited by ${config.provider}`);
+          if (!lastError2) lastError2 = new RateLimitError(`Rate limited by ${config.provider}`);
           continue;
         }
         try {
@@ -1378,7 +1467,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
             text: restoreEntities(sanitizeTranslationOutput(translated), tokens)
           };
         } catch (error) {
-          lastError = error instanceof Error ? error : new Error("Translation failed");
+          lastError2 = error instanceof Error ? error : new Error("Translation failed");
           if (error instanceof RateLimitError) {
             sawRateLimit = true;
             soonestOpen = Math.min(soonestOpen, cooldownGate.openAt(gateKey(config)));
@@ -1392,7 +1481,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       }
       break;
     }
-    throw lastError ?? new Error("No provider configured. Add an API key in the plugin settings.");
+    throw lastError2 ?? new Error("No provider configured. Add an API key in the plugin settings.");
   }
   async function translateCached(kind, text, keyInfo, context, mode) {
     const epoch = cacheEpoch;
@@ -1808,6 +1897,13 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
         default: false,
         onChange: changed("incoming")
       },
+      localTinyTranslate: {
+        type: "switch",
+        title: "Local TinyTranslate (Indonesian → English)",
+        description: "Experimental on-device mode, on by default. After installing, accept Sunbird's native-code prompt; the plugin downloads a 48 MB helper with the ID→EN model packs automatically. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+        default: true,
+        onChange: changed("local")
+      },
       autoTranslateSent: {
         type: "switch",
         title: "Auto-translate outgoing messages",
@@ -2093,9 +2189,34 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     refreshVisible();
   }
   function handleSettingChanged(kind) {
+    if (kind === "local") {
+      clearAllTranslationCaches();
+      resetIncomingViews();
+      if (settings.localTinyTranslate) startLocalEngine(true);
+      refreshQuickPanel();
+      return;
+    }
     clearAllTranslationCaches();
     if (kind !== "outgoing") resetIncomingViews();
     refreshQuickPanel();
+  }
+  function startLocalEngine(announce) {
+    if (unloaded || !settings.localTinyTranslate) return;
+    if (phoenix.platform !== "macos") {
+      if (announce) toast("Local TinyTranslate currently supports macOS Apple Silicon only.");
+      return;
+    }
+    void ensureLocalEngine().then((ready) => {
+      if (unloaded) return;
+      if (ready) {
+        resetIncomingViews();
+        refreshQuickPanel();
+        if (announce) toast("Local TinyTranslate ready for Indonesian → English.");
+      } else if (announce) {
+        toast(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
+        refreshQuickPanel();
+      }
+    });
   }
   function clearCachesAndReset() {
     clearAllTranslationCaches();
@@ -2154,8 +2275,9 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   }
   function baseAutoEligible(message, ctx) {
     if (!settings.autoTranslateReceived) return false;
-    if (!isProviderConfigured()) return false;
-    if (!getMessageContent(message)) return false;
+    const content = getMessageContent(message);
+    if (!content) return false;
+    if (!canTranslateContent("received", content)) return false;
     const channelId = message.channel_id ?? ctx.channelId ?? void 0;
     if (!channelId) return false;
     if (!isEnabled(contextGuildId(channelId), channelId)) return false;
@@ -2369,6 +2491,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       `Outgoing: ${getSourceLanguage("sent")} → ${getTargetLanguage("sent")} · auto ${settings.autoTranslateSent ? "ON" : "OFF"}`,
       `Primary: ${formatRefreshAge(st.primary, st.configured)}${st.primaryModel ? ` · ${st.primaryModel}` : ""}`,
       `Fallback: ${st.fallback ? `${st.fallback}${st.fallbackModel ? ` · ${st.fallbackModel}` : ""}` : "disabled"}`,
+      `Local TinyTranslate: ${localEngineStatus()}${settings.localTinyTranslate ? "" : " (setting OFF)"}`,
       `Cache: ${st.cacheSize} translations · ${st.modelSuggestions} cached model suggestions`,
       `Settings: Sunbird → Plugins → LLM Translate`,
       `Scopes: use server/channel right-click menu, or the quick panel.`
@@ -2728,6 +2851,7 @@ ${translated}`,
       preparedDrafts.clear();
       accessory = void 0;
     });
+    if (settings.localTinyTranslate) startLocalEngine(false);
   }
   initialize();
 })();

@@ -11,6 +11,7 @@ import { isTranslationEnabled as isTranslationEnabledPure } from "./core/gating"
 import { friendlyTranslationError } from "./core/providers";
 import type { LanguageDecision, TranslationValue } from "./core/types";
 import * as engine from "./engine";
+import { ensureLocalEngine, localEngineError, localEngineStatus } from "./local-engine";
 import { getMessageContent, type MessageLike } from "./message";
 import { defineSettings, type SettingsChangeKind } from "./settings";
 import { setCurrentSettings } from "./settings-store";
@@ -237,6 +238,13 @@ function resetIncomingViews() {
 }
 
 function handleSettingChanged(kind: SettingsChangeKind) {
+    if (kind === "local") {
+        engine.clearAllTranslationCaches();
+        resetIncomingViews();
+        if (settings.localTinyTranslate) startLocalEngine(true);
+        refreshQuickPanel();
+        return;
+    }
     // Provider/model, language, style, and prompt changes can invalidate cached results.
     // Incoming/scope settings also reset what is currently shown in the accessory.
     engine.clearAllTranslationCaches();
@@ -244,6 +252,25 @@ function handleSettingChanged(kind: SettingsChangeKind) {
     // incoming message already on screen. Outgoing results are computed on demand.
     if (kind !== "outgoing") resetIncomingViews();
     refreshQuickPanel();
+}
+
+function startLocalEngine(announce: boolean) {
+    if (unloaded || !settings.localTinyTranslate) return;
+    if (phoenix.platform !== "macos") {
+        if (announce) toast("Local TinyTranslate currently supports macOS Apple Silicon only.");
+        return;
+    }
+    void ensureLocalEngine().then(ready => {
+        if (unloaded) return;
+        if (ready) {
+            resetIncomingViews();
+            refreshQuickPanel();
+            if (announce) toast("Local TinyTranslate ready for Indonesian → English.");
+        } else if (announce) {
+            toast(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
+            refreshQuickPanel();
+        }
+    });
 }
 
 function clearCachesAndReset() {
@@ -308,8 +335,9 @@ function startAutoTranslation(ctx: Phoenix.MessageContext, message: MessageLike,
 
 function baseAutoEligible(message: MessageLike, ctx: Phoenix.MessageContext): boolean {
     if (!settings.autoTranslateReceived) return false;
-    if (!engine.isProviderConfigured()) return false;
-    if (!getMessageContent(message)) return false;
+    const content = getMessageContent(message);
+    if (!content) return false;
+    if (!engine.canTranslateContent("received", content)) return false;
     const channelId = message.channel_id ?? ctx.channelId ?? undefined;
     if (!channelId) return false;
     if (!isEnabled(contextGuildId(channelId), channelId)) return false;
@@ -543,6 +571,7 @@ function buildStatusText(): string {
         `Outgoing: ${engine.getSourceLanguage("sent")} → ${engine.getTargetLanguage("sent")} · auto ${settings.autoTranslateSent ? "ON" : "OFF"}`,
         `Primary: ${formatRefreshAge(st.primary, st.configured)}${st.primaryModel ? ` · ${st.primaryModel}` : ""}`,
         `Fallback: ${st.fallback ? `${st.fallback}${st.fallbackModel ? ` · ${st.fallbackModel}` : ""}` : "disabled"}`,
+        `Local TinyTranslate: ${localEngineStatus()}${settings.localTinyTranslate ? "" : " (setting OFF)"}`,
         `Cache: ${st.cacheSize} translations · ${st.modelSuggestions} cached model suggestions`,
         `Settings: Sunbird → Plugins → LLM Translate`,
         `Scopes: use server/channel right-click menu, or the quick panel.`
@@ -918,6 +947,7 @@ function initialize() {
         preparedDrafts.clear();
         accessory = undefined;
     });
+    if (settings.localTinyTranslate) startLocalEngine(false);
 }
 
 initialize();

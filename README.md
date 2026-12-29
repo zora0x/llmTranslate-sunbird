@@ -1,6 +1,6 @@
 # LLM Translate for Sunbird (Discord Phoenix)
 
-LLM-powered message translation for [Sunbird](https://github.com/sunbird-tools/sunbird), the client mod for Discord Phoenix. This is a rewrite of the Vencord userplugin `llmTranslate` by ishizora as a single JavaScript QuickJS plugin.
+LLM-powered message translation for [Sunbird](https://github.com/sunbird-tools/sunbird), the client mod for Discord Phoenix, with an optional integrated on-device TinyTranslate path for Indonesian → English. This is a rewrite of the Vencord userplugin `llmTranslate` by ishizora as a single Sunbird plugin.
 
 The default pair is Indonesian → English for received messages. Any language the model understands can be used as source or target. Your own outgoing messages default to English → Indonesian, matching the original plugin; change **Outgoing target language** to `English` for Indonesian → English outgoing rewriting.
 
@@ -43,6 +43,14 @@ The repository route is the one to use if you want update notifications and in-p
 
 Download `dist/llmTranslate.js` and use **+ File** in the Plugins page. Local files have no update tracking.
 
+### Integrated TinyTranslate on macOS Apple Silicon
+
+No separate server, terminal setup, model download, or native install is needed. After installing the plugin, Sunbird shows its native-code permission prompt; choose **Allow Native Code**. Sunbird reloads the plugin and the plugin's own `phoenix.native.load` call downloads and SHA-256-verifies the 48 MB helper from the matching GitHub release. The helper embeds TinyTranslate's Indonesian → English packs and initializes in about 0.2 seconds. The **Local TinyTranslate** setting is on by default.
+
+The helper is macOS Apple Silicon only in this release. On other platforms, or if native permission is declined or the helper fails to load, the plugin falls back to the configured remote LLM provider for every translation. The status page and quick panel report the local helper state.
+
+**Updating from v1.0.x:** v1.1.0 adds the `native` permission. Sunbird refuses an in-place update that gains a permission, so remove and reinstall **LLM Translate** once from the repository. Settings and cache can be re-entered after reinstall. Fresh v1.1.0 installs just approve the native-code prompt.
+
 ### Phone (Android and iOS)
 
 Sunbird also supports custom JavaScript plugins on Android and iOS. On the phone, open **Settings → Sunbird → Plugins** and paste the direct URL `https://raw.githubusercontent.com/zora0x/llmTranslate-sunbird/main/dist/llmTranslate.js` into the install field. Android also documents installing custom plugins from a local file. This direct URL route is manual-update; reinstall the same URL for updates.
@@ -52,19 +60,20 @@ Phone differences in this plugin:
 - Server/channel right-click menus are desktop UI. On a phone, tap the **LLM Translate** composer button and use the quick panel's current-channel and current-server buttons.
 - The quick panel uses Sunbird's full-page `openPage` API on phones because floating panels are desktop-only.
 - The composer button uses Sunbird's `res://ic_mana_panel_open` fallback icon on phones; desktop uses inline SVG.
-- The same settings, automatic incoming translation, outgoing interception, preview dialog, cache, commands, and permissions apply. iOS is governed by Sunbird's sideloaded IPA; Android by its Sunbird APK.
+- Remote translation, settings, automatic incoming translation, outgoing interception, preview dialog, cache and commands apply on phones. The embedded TinyTranslate helper is currently **macOS Apple Silicon only**, so phones use the configured remote LLM. iOS is governed by Sunbird's sideloaded IPA; Android by its Sunbird APK.
 
 ## Permissions
 
 The bundle declares:
 
 ```
-// @permissions gateway http discord
+// @permissions gateway http discord native
 ```
 
 - `gateway`: receive message events, guild channels, and message update/delete events.
 - `http`: send translation, detection, and model-list requests to the LLM provider you configure.
 - `discord`: intercept your own outgoing message POSTs for outgoing translation, and look up a channel's guild when `Only enabled scopes` is selected.
+- `native`: load the plugin's pinned TinyTranslate helper for local Indonesian → English translation. Sunbird warns that native code can do anything Discord can; decline it to keep all translation remote.
 
 Sunbird refuses an update that asks for more permissions than the installed copy until you reinstall the plugin.
 
@@ -78,8 +87,9 @@ Open **Settings → Sunbird → Plugins → LLM Translate**. The generated setti
 4. **Incoming languages** — source defaults to `auto`, target defaults to `English`. The target is free text, so `Japanese`, `Javanese`, `Arabic`, `English`, or `en` all work.
 5. **Outgoing languages** — source defaults to `auto`, target defaults to `Indonesian`, style defaults to `casual`.
 6. **Auto-translate incoming** — master switch, default on. Per-server and per-channel opt-in is separate and defaults to off.
-7. **Outgoing auto-translate** — default off.
-8. **Preview**, **rate-limit budget**, **temperature**, and both system prompts.
+7. **Local TinyTranslate (Indonesian → English)** — default on. Uses the downloaded helper for Indonesian → English only when the target is English and the source is Indonesian explicitly or auto-detected. Outgoing translation, other languages, and local failures use the configured LLM provider. Works without an API key for this one language pair.
+8. **Outgoing auto-translate** — default off.
+9. **Preview**, **rate-limit budget**, **temperature**, and both system prompts.
 
 After entering an API key, press **Test primary provider connection**. To find a model ID, press **Fetch available models**; the result opens in a page and is cached for 10 minutes.
 
@@ -187,6 +197,7 @@ Set **Fallback provider** and its key to retry a different provider after the pr
 | Local language detection + optional remote Classify | Ported; English skip gate is target-aware |
 | Caching by message, edit timestamp, target and style | Ported to `phoenix.storage`, debounced save, 14-day TTL, 2,000-entry cap |
 | API-key / model / prompt settings | Sunbird generated settings page |
+| Integrated TinyTranslate | ID→EN local helper via `phoenix.native`, downloaded/verified automatically; remote LLM remains the fallback |
 
 ### Deliberate API adaptations
 
@@ -196,12 +207,13 @@ Set **Fallback provider** and its key to retry a different provider after the pr
 - **No hover bar.** Sunbird's message action is available from the message menu. The message-box translate button opens the quick panel.
 - **No prompt-reset button.** Sunbird's generated text settings are not writable by the plugin. Default prompts are in `src/settings.ts`, and `systemPrompt` / `sentSystemPrompt` remain editable.
 - **`onRequest` holds the request, not the composer.** On cancel/edit, the original request is dropped; Edit copies the translation so it can be pasted back into the composer.
+- **TinyTranslate is ID→EN only here.** It bypasses the LLM prompt, so it is used only when the target is English and the source is explicitly Indonesian or locally detected as Indonesian. Other languages/outgoing remain on the LLM. TinyTranslate is early-development software; its helper is version-pinned by SHA-256 in `src/local-native-release.ts`.
 
 ## Update support in Sunbird
 
 Sunbird's own source (checked 2026-12-28) separates two cases:
 
-1. **Repository plugins.** A plugin installed from a repository is recorded with that repository in `plugin-sources.json`. The update check fetches the repository index, compares the listed SHA-256/version with the installed copy, and applies changed plugins over-the-air. This is what Option B uses. Update a release by bumping `version`, building, and publishing `llmTranslate.js` + `external.json` release assets.
+1. **Repository plugins.** A plugin installed from a repository is recorded with that repository in `plugin-sources.json`. The update check fetches the repository index, compares the listed SHA-256/version with the installed copy, and applies changed plugins over-the-air. This is what Option B uses. Update a release by bumping `version`, building, and publishing `llmTranslate.js` + `external.json` release assets. If the native helper changed, upload `tt-shim-macos-arm64.dylib` to the same release as well.
 2. **Direct URL / file plugins.** Sunbird does not record a direct file URL as a self-update source. Reinstall the direct URL to update. It is a replacement of the same plugin name, so settings and storage remain.
 
 The upstream code for this is in [`repos.rs`](https://github.com/sunbird-tools/sunbird/blob/main/crates/runtime/src/repos.rs) and [`update.rs`](https://github.com/sunbird-tools/sunbird/blob/main/crates/runtime/src/update.rs).
@@ -217,16 +229,17 @@ npm run check
 
 - `npm run typecheck` checks against Sunbird's current `phoenix.d.ts`.
 - `npm run build` produces `dist/llmTranslate.js`, `dist/index.json`, `dist/external.json`.
+- `npm run native:build` (macOS arm64) downloads checksum-verified TinyTranslate packs, builds the native helper, copies `dist/tt-shim-macos-arm64.dylib`, and updates `src/local-native-release.ts`.
 - `npm test` runs Node unit tests plus the actual bundled plugin inside **QuickJS** with an in-memory mock of Sunbird's `phoenix` API (settings, storage, fetch, UI registration, gateway hooks, Discord outgoing interceptor, and preview choices).
 
-Live verification in Discord Phoenix requires Sunbird and a Phoenix build; the automated suite uses the documented plugin API and an in-memory mock host.
+The native helper was also exercised with the real TinyTranslate packs through the Sunbird callback ABI (ID→EN), and a direct test translated realistic Indonesian chat messages in about 10 ms each. Live in-Discord verification still requires running Sunbird; the automated suite uses the documented plugin API and an in-memory mock host.
 
 ## Publishing an update
 
 1. Bump `version` in `package.json`.
-2. Run `npm run check` and `npm run build`.
-3. Commit `src`, `tests`, `dist/llmTranslate.js`, `dist/index.json`, `dist/external.json`, `package.json`, and `package-lock.json`.
-4. Create/publish a GitHub release tagged for the new version and upload `dist/llmTranslate.js`, `dist/external.json`, and `dist/index.json` as release assets.
+2. Run `npm run native:build`, then `npm run check` and `npm run build`.
+3. Commit `src`, `tests`, `native/tinytranslate`, `native/tt-shim` source/checksums (not the packs or target), `scripts`, `dist/llmTranslate.js`, `dist/index.json`, `dist/external.json`, `package.json`, and `package-lock.json`.
+4. Create/publish a GitHub release tagged for the new version and upload `dist/llmTranslate.js`, `dist/external.json`, `dist/index.json`, and `dist/tt-shim-macos-arm64.dylib` as release assets.
 
 Repository users get the new release on the next update check; direct URL users reinstall the raw main URL.
 
@@ -235,3 +248,5 @@ Repository users get the new release on the next update check; direct URL users 
 GPL-3.0-or-later. Original Vencord plugin copyright ishizora. Sunbird port and adapter code copyright 2026 zora0x.
 
 Sunbird's `phoenix.d.ts` (included for type checking) is EUPL-1.2; its license text is in `licenses/Sunbird-EUPL-1.2.txt`. See `THIRD_PARTY_NOTICES.md`.
+
+TinyTranslate source is vendored under `native/tinytranslate` under Apache-2.0. TinyTranslate model packs are fetched at build time from its upstream repository and embedded compressed in the native helper; see `THIRD_PARTY_NOTICES.md`.

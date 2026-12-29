@@ -30,6 +30,10 @@
         channelGuilds: { "100": "200", "101": "200", "102": null },
         accessoryRemoved: false,
         pageCloses: 0
+        , nativeLoads: []
+        , nativeCalls: []
+        , nativeLoadFails: false
+        , localReply: "Mock local translation"
     };
 
     function clone(value) {
@@ -135,6 +139,18 @@
                 return function () {};
             },
             list() { return state.commands.map(command => ({ name: command.name, description: command.description || "", plugin: "llmTranslate" })); }
+        },
+        native: {
+            load(url, sha256) {
+                state.nativeLoads.push({ url, sha256 });
+                if (state.nativeLoadFails) return Promise.reject(new Error("native permission denied"));
+                return Promise.resolve(1);
+            },
+            call(id, name, arg) {
+                state.nativeCalls.push({ id, name, text: arg === undefined ? "" : String(arg) });
+                if (name === "tt_translate_id_en") return state.localReply;
+                return undefined;
+            }
         },
         discord: {
             onRequest(filter, handler, options) {
@@ -316,7 +332,9 @@
                 commands: state.commands.map(item => item.name),
                 unloads: state.unloads.length,
                 accessoryPresent: !!state.accessory,
-                accessoryUpdatesCount: state.accessoryUpdates.length
+                accessoryUpdatesCount: state.accessoryUpdates.length,
+                nativeLoads: state.nativeLoads,
+                nativeCalls: state.nativeCalls
             });
         }
     };

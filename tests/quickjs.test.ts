@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { before, test } from "node:test";
 import { getQuickJS } from "quickjs-emscripten";
+import { LOCAL_NATIVE_SHA256, LOCAL_NATIVE_URL } from "../src/local-native-release";
 
 let QuickJS: Awaited<ReturnType<typeof getQuickJS>>;
 let pluginSource = "";
@@ -25,6 +26,9 @@ class Vm {
         vm.eval(mockSource);
         if (storage) vm.eval(`__mock.state.storage = ${JSON.stringify(storage)};`);
         vm.eval(pluginSource);
+        // Existing tests exercise remote-provider paths. Keep the local helper off
+        // unless a test explicitly enables it (or set localTinyTranslate true).
+        vm.eval(`__mock.state.settingValues.localTinyTranslate = false`);
         vm.drain();
         return vm;
     }
@@ -133,7 +137,7 @@ test("bundle has Sunbird manifest header and loads with the expected UI surface"
     const header = pluginSource.split("\n").slice(0, 8).join("\n");
     assert.match(header, /^\/\/ @description /);
     assert.match(header, new RegExp(`^// @version ${packageVersion.replace(/\./g, "\\.")}$`, "m"));
-    assert.match(header, /^\/\/ @permissions gateway http discord$/m);
+    assert.match(header, /^\/\/ @permissions gateway http discord native$/m);
     assert.ok(pluginSource.length < 500_000);
 
     const vm = await Vm.create();
@@ -263,6 +267,34 @@ test("universal target does not apply the English skip gate when targeting anoth
         const rendered = vm.json(`__mock.renderAccessory(${JSON.stringify(msg)})`);
         assert.equal(rendered.text, "Halo semuanya, apa kabar hari ini?\n-# Translated from another language");
         assert.equal(vm.snapshot().fetchCalls.length, 1);
+    } finally {
+        vm.dispose();
+    }
+});
+
+test("local TinyTranslate loads through Sunbird native and translates Indonesian without a provider", async () => {
+    const vm = await Vm.create();
+    try {
+        vm.json(`__mock.userSetSetting("localTinyTranslate", true)`);
+        vm.drain();
+        let snap = vm.snapshot();
+        assert.equal(snap.nativeLoads.length, 1);
+        assert.equal(snap.nativeLoads[0].url, LOCAL_NATIVE_URL);
+        assert.equal(snap.nativeLoads[0].sha256, LOCAL_NATIVE_SHA256);
+        assert.match(snap.toasts.join("\n"), /Local TinyTranslate ready/);
+
+        vm.json(`__mock.state.localReply = "I can't open this, ⟦0⟧."`);
+        vm.json(`__mock.runMenuAction("Auto-Translate This Channel (LLM)", {id:"100",target:"channel",channelId:"100",guildId:"200",currentUserId:"300"})`);
+        const msg = message("m-local", "gw gak bisa buka ini <@123>");
+        vm.json(`__mock.renderAccessory(${JSON.stringify(msg)})`);
+        vm.drain();
+        const rendered = vm.json(`__mock.renderAccessory(${JSON.stringify(msg)})`);
+        assert.equal(rendered.text, "I can't open this, <@123>.\n-# Translated from Indonesian");
+        snap = vm.snapshot();
+        assert.equal(snap.fetchCalls.length, 0, "local route must not call a remote provider");
+        assert.equal(snap.nativeCalls.length, 1);
+        assert.equal(snap.nativeCalls[0].name, "tt_translate_id_en");
+        assert.match(snap.nativeCalls[0].text, /^gw gak bisa buka ini ⟦0⟧$/);
     } finally {
         vm.dispose();
     }
