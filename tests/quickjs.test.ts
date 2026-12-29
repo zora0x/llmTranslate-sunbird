@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { before, test } from "node:test";
 import { getQuickJS } from "quickjs-emscripten";
-import { LOCAL_NATIVE_SHA256, LOCAL_NATIVE_URL } from "../src/local-native-release";
+import { LOCAL_NATIVE_ARTIFACTS } from "../src/local-native-release";
 
 let QuickJS: Awaited<ReturnType<typeof getQuickJS>>;
 let pluginSource = "";
@@ -118,6 +118,20 @@ class Vm {
         this.ctx.dispose();
         this.runtime.dispose();
     }
+}
+
+const ID_EN_PACKS = [
+    "core.ttpack.gz",
+    "id.ttpack.gz", "id_in.ttpack.gz", "id_out.ttpack.gz",
+    "en.ttpack.gz", "en_in.ttpack.gz", "en_out.ttpack.gz"
+];
+
+function preinstallIdEn(vm: Vm) {
+    vm.eval(`__mock.state.nativePacks = ${JSON.stringify(ID_EN_PACKS)}`);
+}
+
+function managerButtonLabels(vm: Vm): string[] {
+    return JSON.parse(vm.eval(`JSON.stringify(__mock.state.pages.at(-1).sections.filter(s => s.type === "buttons").flatMap(s => s.buttons.map(b => b.label)))`));
 }
 
 function message(id: string, content: string, extra: Record<string, unknown> = {}) {
@@ -275,13 +289,14 @@ test("universal target does not apply the English skip gate when targeting anoth
 test("local TinyTranslate loads through Sunbird native and translates Indonesian without a provider", async () => {
     const vm = await Vm.create();
     try {
+        preinstallIdEn(vm);
         vm.json(`__mock.userSetSetting("localTinyTranslate", true)`);
         vm.drain();
         let snap = vm.snapshot();
         assert.equal(snap.nativeLoads.length, 1);
-        assert.equal(snap.nativeLoads[0].url, LOCAL_NATIVE_URL);
-        assert.equal(snap.nativeLoads[0].sha256, LOCAL_NATIVE_SHA256);
-        assert.match(snap.toasts.join("\n"), /Local TinyTranslate ready/);
+        assert.equal(snap.nativeLoads[0].url, LOCAL_NATIVE_ARTIFACTS.macos!.url);
+        assert.equal(snap.nativeLoads[0].sha256, LOCAL_NATIVE_ARTIFACTS.macos!.sha256);
+        assert.match(snap.toasts.join("\n"), /Local TinyTranslate runtime ready/);
 
         vm.json(`__mock.state.localReply = "I can't open this, ⟦0⟧."`);
         vm.json(`__mock.runMenuAction("Auto-Translate This Channel (LLM)", {id:"100",target:"channel",channelId:"100",guildId:"200",currentUserId:"300"})`);
@@ -292,9 +307,10 @@ test("local TinyTranslate loads through Sunbird native and translates Indonesian
         assert.equal(rendered.text, "I can't open this, <@123>.\n-# Translated from Indonesian");
         snap = vm.snapshot();
         assert.equal(snap.fetchCalls.length, 0, "local route must not call a remote provider");
-        assert.equal(snap.nativeCalls.length, 1);
-        assert.equal(snap.nativeCalls[0].name, "tt_translate_id_en");
-        assert.match(snap.nativeCalls[0].text, /^gw gak bisa buka ini ⟦0⟧$/);
+        const translated = snap.nativeCalls.filter((call: any) => call.name === "tt_translate").at(-1);
+        assert.ok(translated, "tt_translate must be called");
+        assert.match(translated.text, /^gw gak bisa buka ini ⟦0⟧$/);
+        assert.ok(snap.nativeCalls.some((call: any) => call.name === "tt_activate"));
     } finally {
         vm.dispose();
     }
@@ -304,6 +320,7 @@ test("local TinyTranslate stays lazy at startup and loads on first eligible mess
     const vm = await Vm.create(undefined, true);
     try {
         assert.equal(vm.snapshot().nativeLoads.length, 0, "startup must not download the helper");
+        preinstallIdEn(vm);
         vm.json(`__mock.state.localReply = "Lazy local translation"`);
         vm.json(`__mock.runMenuAction("Auto-Translate This Channel (LLM)", {id:"100",target:"channel",channelId:"100",guildId:"200",currentUserId:"300"})`);
         const msg = message("m-lazy", "gw gak bisa buka ini bg");
@@ -314,6 +331,30 @@ test("local TinyTranslate stays lazy at startup and loads on first eligible mess
         const snap = vm.snapshot();
         assert.equal(snap.nativeLoads.length, 1);
         assert.equal(snap.fetchCalls.length, 0);
+    } finally {
+        vm.dispose();
+    }
+});
+
+test("local language manager lists installed languages and can remove one", async () => {
+    const vm = await Vm.create();
+    try {
+        preinstallIdEn(vm);
+        vm.json(`__mock.pressSettingButton("localManagerButton")`);
+        vm.drain();
+        assert.equal(vm.snapshot().pages.at(-1).title, "Local TinyTranslate");
+        let labels = managerButtonLabels(vm);
+        assert.ok(labels.includes("Remove Bahasa Indonesia"), labels.join(" | "));
+        assert.ok(labels.includes("Remove English"), labels.join(" | "));
+        assert.ok(labels.some(label => label.startsWith("Add ")), "all other languages are addable");
+        assert.ok(!labels.some(label => label.startsWith("Add Bahasa Indonesia")));
+
+        // Click the Remove Bahasa Indonesia button, drain, and expect a refreshed manager.
+        vm.json(`__mock.state.pages.at(-1).sections.filter(s => s.type === "buttons").flatMap(s => s.buttons).find(b => b.label === "Remove Bahasa Indonesia").onPress()`);
+        vm.drain();
+        labels = managerButtonLabels(vm);
+        assert.ok(!labels.includes("Remove Bahasa Indonesia"), "removed language disappears from manager");
+        assert.ok(labels.includes("Add Bahasa Indonesia (id)"), labels.join(" | "));
     } finally {
         vm.dispose();
     }

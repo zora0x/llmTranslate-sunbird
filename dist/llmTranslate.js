@@ -1,5 +1,5 @@
 // @description LLM message translation for Discord Phoenix: OpenAI-compatible providers, incoming and outgoing translation, Indonesian ↔ English and any other language.
-// @version 1.2.0
+// @version 1.3.0
 // @author ishizora (original Vencord plugin); zora0x (Sunbird port)
 // @permissions gateway http discord native
 "use strict";
@@ -892,22 +892,708 @@
   }
 
   // src/local-native-release.ts
-  var LOCAL_NATIVE_URL = "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.2.0/tt-shim-macos-arm64.dylib";
-  var LOCAL_NATIVE_SHA256 = "34c02a7ff419676acc2e439b316e4394bf415ee58aa1a4860929f98304ee3c3d";
+  var LOCAL_NATIVE_ARTIFACTS = {
+    "macos": {
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-macos-universal.dylib",
+      "sha256": "27bbdc41ee5c2ed241cb9afebf07a03886a2ca6883a1d8ecfe87c664267f43da"
+    },
+    "windows": {
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-windows-x64.dll",
+      "sha256": "73d876b715b8f819e77b4213fa84dcd291ba683c2aa06d64d59d71687580341c"
+    },
+    "linux": {
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-linux-x64.so",
+      "sha256": "e67ef4db75b738830be3d1dc39cadd698c3c360a0f925dbd1a7e6d97cbaf74cf"
+    },
+    "android": {
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-android-arm64.so",
+      "sha256": "40c0c35e60381aa303707814469948eaf0fd27cb14bb7b1ca5c8aebff85fec29"
+    },
+    "ios": {
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-ios-arm64.so",
+      "sha256": "44ea5aedfb7053004efe4b778c908c96f15512689a1905508a3c081fde4b6faf"
+    }
+  };
+
+  // src/local-packs.ts
+  var TT_PACK_BASE_URL = "https://raw.githubusercontent.com/dkaraush/tinytranslate/7a5531ca12c0712394664dd7dc9f94d888c9a6c5/models/";
+  var LOCAL_LANGUAGES = [
+    {
+      "code": "af",
+      "name": "Afrikaans"
+    },
+    {
+      "code": "am",
+      "name": "አማርኛ (Amharic)"
+    },
+    {
+      "code": "ar",
+      "name": "العربية (Arabic)"
+    },
+    {
+      "code": "as",
+      "name": "অসমীয়া (Assamese)"
+    },
+    {
+      "code": "az",
+      "name": "Azərbaycan (Azerbaijani)"
+    },
+    {
+      "code": "ba",
+      "name": "Башҡортса (Bashkir)"
+    },
+    {
+      "code": "be",
+      "name": "Беларуская (Belarusian)"
+    },
+    {
+      "code": "bg",
+      "name": "Български (Bulgarian)"
+    },
+    {
+      "code": "bn",
+      "name": "বাংলা (Bengali)"
+    },
+    {
+      "code": "bs",
+      "name": "Bosanski (Bosnian)"
+    },
+    {
+      "code": "ca",
+      "name": "Català (Catalan)"
+    },
+    {
+      "code": "cs",
+      "name": "Čeština (Czech)"
+    },
+    {
+      "code": "cy",
+      "name": "Cymraeg (Welsh)"
+    },
+    {
+      "code": "da",
+      "name": "Dansk (Danish)"
+    },
+    {
+      "code": "de",
+      "name": "Deutsch (German)"
+    },
+    {
+      "code": "el",
+      "name": "Ελληνικά (Greek)"
+    },
+    {
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "code": "es",
+      "name": "Español (Spanish)"
+    },
+    {
+      "code": "et",
+      "name": "Eesti (Estonian)"
+    },
+    {
+      "code": "fa",
+      "name": "فارسی (Persian)"
+    },
+    {
+      "code": "fi",
+      "name": "Suomi (Finnish)"
+    },
+    {
+      "code": "fr",
+      "name": "Français (French)"
+    },
+    {
+      "code": "gl",
+      "name": "Galego (Galician)"
+    },
+    {
+      "code": "gu",
+      "name": "ગુજરાતી (Gujarati)"
+    },
+    {
+      "code": "he",
+      "name": "עברית (Hebrew)"
+    },
+    {
+      "code": "hi",
+      "name": "हिन्दी (Hindi)"
+    },
+    {
+      "code": "hr",
+      "name": "Hrvatski (Croatian)"
+    },
+    {
+      "code": "hu",
+      "name": "Magyar (Hungarian)"
+    },
+    {
+      "code": "hy",
+      "name": "Հայերեն (Armenian)"
+    },
+    {
+      "code": "id",
+      "name": "Bahasa Indonesia"
+    },
+    {
+      "code": "is",
+      "name": "Íslenska (Icelandic)"
+    },
+    {
+      "code": "it",
+      "name": "Italiano (Italian)"
+    },
+    {
+      "code": "ja",
+      "name": "日本語 (Japanese)"
+    },
+    {
+      "code": "jv",
+      "name": "Basa Jawa (Javanese)"
+    },
+    {
+      "code": "ka",
+      "name": "ქართული (Georgian)"
+    },
+    {
+      "code": "kk",
+      "name": "Қазақша (Kazakh)"
+    },
+    {
+      "code": "km",
+      "name": "ខ្មែរ (Khmer)"
+    },
+    {
+      "code": "kn",
+      "name": "ಕನ್ನಡ (Kannada)"
+    },
+    {
+      "code": "ko",
+      "name": "한국어 (Korean)"
+    },
+    {
+      "code": "ku",
+      "name": "Kurdî (Kurdish)"
+    },
+    {
+      "code": "ky",
+      "name": "Кыргызча (Kyrgyz)"
+    },
+    {
+      "code": "lo",
+      "name": "ລາວ (Lao)"
+    },
+    {
+      "code": "lt",
+      "name": "Lietuvių (Lithuanian)"
+    },
+    {
+      "code": "lv",
+      "name": "Latviešu (Latvian)"
+    },
+    {
+      "code": "mk",
+      "name": "Македонски (Macedonian)"
+    },
+    {
+      "code": "ml",
+      "name": "മലയാളം (Malayalam)"
+    },
+    {
+      "code": "mn",
+      "name": "Монгол (Mongolian)"
+    },
+    {
+      "code": "mr",
+      "name": "मराठी (Marathi)"
+    },
+    {
+      "code": "ms",
+      "name": "Bahasa Melayu (Malay)"
+    },
+    {
+      "code": "mt",
+      "name": "Malti (Maltese)"
+    },
+    {
+      "code": "my",
+      "name": "မြန်မာ (Burmese)"
+    },
+    {
+      "code": "ne",
+      "name": "नेपाली (Nepali)"
+    },
+    {
+      "code": "nl",
+      "name": "Nederlands (Dutch)"
+    },
+    {
+      "code": "no",
+      "name": "Norsk (Norwegian)"
+    },
+    {
+      "code": "or",
+      "name": "ଓଡ଼ିଆ (Odia)"
+    },
+    {
+      "code": "pa",
+      "name": "ਪੰਜਾਬੀ (Punjabi)"
+    },
+    {
+      "code": "pl",
+      "name": "Polski (Polish)"
+    },
+    {
+      "code": "ps",
+      "name": "پښتو (Pashto)"
+    },
+    {
+      "code": "pt",
+      "name": "Português (Portuguese)"
+    },
+    {
+      "code": "ro",
+      "name": "Română (Romanian)"
+    },
+    {
+      "code": "ru",
+      "name": "Русский (Russian)"
+    },
+    {
+      "code": "si",
+      "name": "සිංහල (Sinhala)"
+    },
+    {
+      "code": "sk",
+      "name": "Slovenčina (Slovak)"
+    },
+    {
+      "code": "sl",
+      "name": "Slovenščina (Slovenian)"
+    },
+    {
+      "code": "so",
+      "name": "Soomaali (Somali)"
+    },
+    {
+      "code": "sq",
+      "name": "Shqip (Albanian)"
+    },
+    {
+      "code": "sr",
+      "name": "Српски (Serbian)"
+    },
+    {
+      "code": "sv",
+      "name": "Svenska (Swedish)"
+    },
+    {
+      "code": "ta",
+      "name": "தமிழ் (Tamil)"
+    },
+    {
+      "code": "te",
+      "name": "తెలుగు (Telugu)"
+    },
+    {
+      "code": "tg",
+      "name": "Тоҷикӣ (Tajik)"
+    },
+    {
+      "code": "th",
+      "name": "ไทย (Thai)"
+    },
+    {
+      "code": "tk",
+      "name": "Türkmençe (Turkmen)"
+    },
+    {
+      "code": "tl",
+      "name": "Tagalog (Filipino)"
+    },
+    {
+      "code": "tr",
+      "name": "Türkçe (Turkish)"
+    },
+    {
+      "code": "tt",
+      "name": "Татарча (Tatar)"
+    },
+    {
+      "code": "uk",
+      "name": "Українська (Ukrainian)"
+    },
+    {
+      "code": "ur",
+      "name": "اردو (Urdu)"
+    },
+    {
+      "code": "uz",
+      "name": "Oʼzbekcha (Uzbek)"
+    },
+    {
+      "code": "vi",
+      "name": "Tiếng Việt (Vietnamese)"
+    },
+    {
+      "code": "yue",
+      "name": "粵語 (Cantonese)"
+    },
+    {
+      "code": "zh",
+      "name": "中文 (Chinese)"
+    }
+  ];
+  var TT_PACK_SIZES = {
+    "af.ttpack.gz": 3378230,
+    "af_in.ttpack.gz": 7003444,
+    "af_out.ttpack.gz": 7457792,
+    "am.ttpack.gz": 3388488,
+    "am_in.ttpack.gz": 7004920,
+    "am_out.ttpack.gz": 7455979,
+    "ar.ttpack.gz": 3380796,
+    "ar_in.ttpack.gz": 7006533,
+    "ar_out.ttpack.gz": 7463199,
+    "as.ttpack.gz": 3391238,
+    "as_in.ttpack.gz": 6992767,
+    "as_out.ttpack.gz": 7397627,
+    "az.ttpack.gz": 3396273,
+    "az_in.ttpack.gz": 7009167,
+    "az_out.ttpack.gz": 7399683,
+    "ba.ttpack.gz": 3404025,
+    "ba_in.ttpack.gz": 6998651,
+    "ba_out.ttpack.gz": 7395407,
+    "be.ttpack.gz": 3406675,
+    "be_in.ttpack.gz": 7012569,
+    "be_out.ttpack.gz": 7441474,
+    "bg.ttpack.gz": 3399875,
+    "bg_in.ttpack.gz": 7016825,
+    "bg_out.ttpack.gz": 7441896,
+    "bn.ttpack.gz": 3404511,
+    "bn_in.ttpack.gz": 7002511,
+    "bn_out.ttpack.gz": 7400232,
+    "bs.ttpack.gz": 3387367,
+    "bs_in.ttpack.gz": 7009348,
+    "bs_out.ttpack.gz": 7440872,
+    "ca.ttpack.gz": 3379207,
+    "ca_in.ttpack.gz": 7015160,
+    "ca_out.ttpack.gz": 7456974,
+    "core.ttpack.gz": 25417297,
+    "cs.ttpack.gz": 3387294,
+    "cs_in.ttpack.gz": 7015393,
+    "cs_out.ttpack.gz": 7442849,
+    "cy.ttpack.gz": 3378920,
+    "cy_in.ttpack.gz": 6991859,
+    "cy_out.ttpack.gz": 7419051,
+    "da.ttpack.gz": 3382438,
+    "da_in.ttpack.gz": 7010287,
+    "da_out.ttpack.gz": 7458005,
+    "de.ttpack.gz": 3385888,
+    "de_in.ttpack.gz": 7011897,
+    "de_out.ttpack.gz": 7467510,
+    "el.ttpack.gz": 3399769,
+    "el_in.ttpack.gz": 7019115,
+    "el_out.ttpack.gz": 7450839,
+    "en.ttpack.gz": 3379341,
+    "en_in.ttpack.gz": 7045355,
+    "en_out.ttpack.gz": 7479962,
+    "es.ttpack.gz": 3374850,
+    "es_in.ttpack.gz": 7002879,
+    "es_out.ttpack.gz": 7457022,
+    "et.ttpack.gz": 3384703,
+    "et_in.ttpack.gz": 7004381,
+    "et_out.ttpack.gz": 7453188,
+    "fa.ttpack.gz": 3387800,
+    "fa_in.ttpack.gz": 6999241,
+    "fa_out.ttpack.gz": 7398815,
+    "fi.ttpack.gz": 3385707,
+    "fi_in.ttpack.gz": 7011030,
+    "fi_out.ttpack.gz": 7457436,
+    "fr.ttpack.gz": 3375121,
+    "fr_in.ttpack.gz": 7010033,
+    "fr_out.ttpack.gz": 7452482,
+    "gl.ttpack.gz": 3377528,
+    "gl_in.ttpack.gz": 7003343,
+    "gl_out.ttpack.gz": 7451432,
+    "gu.ttpack.gz": 3392050,
+    "gu_in.ttpack.gz": 6988932,
+    "gu_out.ttpack.gz": 7436269,
+    "he.ttpack.gz": 3377565,
+    "he_in.ttpack.gz": 7016354,
+    "he_out.ttpack.gz": 7461136,
+    "hi.ttpack.gz": 3403029,
+    "hi_in.ttpack.gz": 7006245,
+    "hi_out.ttpack.gz": 7438581,
+    "hr.ttpack.gz": 3382127,
+    "hr_in.ttpack.gz": 7006960,
+    "hr_out.ttpack.gz": 7440552,
+    "hu.ttpack.gz": 3393430,
+    "hu_in.ttpack.gz": 7015104,
+    "hu_out.ttpack.gz": 7460499,
+    "hy.ttpack.gz": 3405815,
+    "hy_in.ttpack.gz": 6992563,
+    "hy_out.ttpack.gz": 7440826,
+    "id.ttpack.gz": 3374128,
+    "id_in.ttpack.gz": 7006154,
+    "id_out.ttpack.gz": 7401209,
+    "is.ttpack.gz": 3386910,
+    "is_in.ttpack.gz": 7007167,
+    "is_out.ttpack.gz": 7455732,
+    "it.ttpack.gz": 3382260,
+    "it_in.ttpack.gz": 7019381,
+    "it_out.ttpack.gz": 7459229,
+    "ja.ttpack.gz": 3390188,
+    "ja_in.ttpack.gz": 7017503,
+    "ja_out.ttpack.gz": 7403329,
+    "jv.ttpack.gz": 3369059,
+    "jv_in.ttpack.gz": 6999443,
+    "jv_out.ttpack.gz": 7398668,
+    "ka.ttpack.gz": 3402812,
+    "ka_in.ttpack.gz": 6993384,
+    "ka_out.ttpack.gz": 7437504,
+    "kk.ttpack.gz": 3404135,
+    "kk_in.ttpack.gz": 7006090,
+    "kk_out.ttpack.gz": 7400285,
+    "km.ttpack.gz": 3419899,
+    "km_in.ttpack.gz": 7005980,
+    "km_out.ttpack.gz": 7436735,
+    "kn.ttpack.gz": 3396591,
+    "kn_in.ttpack.gz": 6993443,
+    "kn_out.ttpack.gz": 7398539,
+    "ko.ttpack.gz": 3385690,
+    "ko_in.ttpack.gz": 6992363,
+    "ko_out.ttpack.gz": 7397950,
+    "ku.ttpack.gz": 3394550,
+    "ku_in.ttpack.gz": 6996873,
+    "ku_out.ttpack.gz": 7399638,
+    "ky.ttpack.gz": 3408270,
+    "ky_in.ttpack.gz": 7010168,
+    "ky_out.ttpack.gz": 7398709,
+    "lo.ttpack.gz": 3415249,
+    "lo_in.ttpack.gz": 6996360,
+    "lo_out.ttpack.gz": 7429619,
+    "lt.ttpack.gz": 3385021,
+    "lt_in.ttpack.gz": 7009186,
+    "lt_out.ttpack.gz": 7440323,
+    "lv.ttpack.gz": 3386453,
+    "lv_in.ttpack.gz": 6991830,
+    "lv_out.ttpack.gz": 7439114,
+    "mk.ttpack.gz": 3401900,
+    "mk_in.ttpack.gz": 7001455,
+    "mk_out.ttpack.gz": 7437898,
+    "ml.ttpack.gz": 3395453,
+    "ml_in.ttpack.gz": 6999399,
+    "ml_out.ttpack.gz": 7398829,
+    "mn.ttpack.gz": 3391663,
+    "mn_in.ttpack.gz": 6980201,
+    "mn_out.ttpack.gz": 7438093,
+    "mr.ttpack.gz": 3401585,
+    "mr_in.ttpack.gz": 6991631,
+    "mr_out.ttpack.gz": 7438991,
+    "ms.ttpack.gz": 3374283,
+    "ms_in.ttpack.gz": 7012281,
+    "ms_out.ttpack.gz": 7399537,
+    "mt.ttpack.gz": 3383308,
+    "mt_in.ttpack.gz": 7009613,
+    "mt_out.ttpack.gz": 7460085,
+    "my.ttpack.gz": 3334082,
+    "my_in.ttpack.gz": 7013414,
+    "my_out.ttpack.gz": 7442684,
+    "ne.ttpack.gz": 3403907,
+    "ne_in.ttpack.gz": 6997796,
+    "ne_out.ttpack.gz": 7435864,
+    "nl.ttpack.gz": 3381864,
+    "nl_in.ttpack.gz": 7014683,
+    "nl_out.ttpack.gz": 7460399,
+    "no.ttpack.gz": 3380034,
+    "no_in.ttpack.gz": 7010545,
+    "no_out.ttpack.gz": 7458621,
+    "or.ttpack.gz": 3410192,
+    "or_in.ttpack.gz": 6990995,
+    "or_out.ttpack.gz": 7396038,
+    "pa.ttpack.gz": 3388779,
+    "pa_in.ttpack.gz": 6986550,
+    "pa_out.ttpack.gz": 7437529,
+    "pl.ttpack.gz": 3386460,
+    "pl_in.ttpack.gz": 7015779,
+    "pl_out.ttpack.gz": 7443220,
+    "ps.ttpack.gz": 3389734,
+    "ps_in.ttpack.gz": 7001597,
+    "ps_out.ttpack.gz": 7436460,
+    "pt.ttpack.gz": 3380506,
+    "pt_in.ttpack.gz": 7018898,
+    "pt_out.ttpack.gz": 7459707,
+    "ro.ttpack.gz": 3383101,
+    "ro_in.ttpack.gz": 7017321,
+    "ro_out.ttpack.gz": 7449489,
+    "ru.ttpack.gz": 3397292,
+    "ru_in.ttpack.gz": 7020295,
+    "ru_out.ttpack.gz": 7472329,
+    "si.ttpack.gz": 3400159,
+    "si_in.ttpack.gz": 6970604,
+    "si_out.ttpack.gz": 7396488,
+    "sk.ttpack.gz": 3385979,
+    "sk_in.ttpack.gz": 7013771,
+    "sk_out.ttpack.gz": 7441522,
+    "sl.ttpack.gz": 3380524,
+    "sl_in.ttpack.gz": 7000951,
+    "sl_out.ttpack.gz": 7438624,
+    "so.ttpack.gz": 3379146,
+    "so_in.ttpack.gz": 6988760,
+    "so_out.ttpack.gz": 7456041,
+    "sq.ttpack.gz": 3382852,
+    "sq_in.ttpack.gz": 7005426,
+    "sq_out.ttpack.gz": 7435064,
+    "sr.ttpack.gz": 3392950,
+    "sr_in.ttpack.gz": 7018944,
+    "sr_out.ttpack.gz": 7453140,
+    "sv.ttpack.gz": 3386586,
+    "sv_in.ttpack.gz": 7013392,
+    "sv_out.ttpack.gz": 7459740,
+    "ta.ttpack.gz": 3396960,
+    "ta_in.ttpack.gz": 6996051,
+    "ta_out.ttpack.gz": 7401013,
+    "te.ttpack.gz": 3405337,
+    "te_in.ttpack.gz": 6998664,
+    "te_out.ttpack.gz": 7398404,
+    "tg.ttpack.gz": 3395179,
+    "tg_in.ttpack.gz": 7012117,
+    "tg_out.ttpack.gz": 7401382,
+    "th.ttpack.gz": 3412928,
+    "th_in.ttpack.gz": 7017665,
+    "th_out.ttpack.gz": 7439551,
+    "tk.ttpack.gz": 3380901,
+    "tk_in.ttpack.gz": 6994813,
+    "tk_out.ttpack.gz": 7392316,
+    "tl.ttpack.gz": 3377164,
+    "tl_in.ttpack.gz": 7002192,
+    "tl_out.ttpack.gz": 7400382,
+    "tr.ttpack.gz": 3386264,
+    "tr_in.ttpack.gz": 6998549,
+    "tr_out.ttpack.gz": 7404933,
+    "tt.ttpack.gz": 3396973,
+    "tt_in.ttpack.gz": 7001421,
+    "tt_out.ttpack.gz": 7395558,
+    "uk.ttpack.gz": 3388325,
+    "uk_in.ttpack.gz": 7006911,
+    "uk_out.ttpack.gz": 7438969,
+    "ur.ttpack.gz": 3383618,
+    "ur_in.ttpack.gz": 7011668,
+    "ur_out.ttpack.gz": 7440682,
+    "uz.ttpack.gz": 3391899,
+    "uz_in.ttpack.gz": 7009632,
+    "uz_out.ttpack.gz": 7408571,
+    "vi.ttpack.gz": 3367444,
+    "vi_in.ttpack.gz": 6990790,
+    "vi_out.ttpack.gz": 7433852,
+    "yue.ttpack.gz": 3371774,
+    "yue_in.ttpack.gz": 6975699,
+    "yue_out.ttpack.gz": 7418168,
+    "zh.ttpack.gz": 3374439,
+    "zh_in.ttpack.gz": 7000540,
+    "zh_out.ttpack.gz": 7429201
+  };
+  function languageName(code) {
+    return LOCAL_LANGUAGES.find((language) => language.code === code)?.name ?? code;
+  }
+  function resolveLanguageCode(input) {
+    const query = input.trim().toLowerCase();
+    if (!query || query === "auto") return void 0;
+    if (TT_PACK_SIZES[`${query}.ttpack.gz`]) return query;
+    const direct = LOCAL_LANGUAGES.find((language) => language.name.toLowerCase() === query);
+    if (direct) return direct.code;
+    const aliases = { english: "en", indonesian: "id", "bahasa indonesia": "id" };
+    if (aliases[query]) return aliases[query];
+    return LOCAL_LANGUAGES.find((language) => {
+      const name = language.name.toLowerCase();
+      const inside = /\(([^)]+)\)/.exec(name)?.[1];
+      return name.includes(query) || inside === query;
+    })?.code;
+  }
+  function packNames(code) {
+    return {
+      shared: `${code}.ttpack.gz`,
+      inbound: `${code}_in.ttpack.gz`,
+      outbound: `${code}_out.ttpack.gz`
+    };
+  }
 
   // src/local-engine.ts
+  var BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var BASE64_CHUNK_BYTES = 256 * 1024;
   var libraryId = null;
   var loadPromise = null;
   var lastError = null;
   var loadFailed = false;
+  var lastStatus = { cacheDir: "", core: false, packs: [], languages: [], active: null };
+  var operationQueue = Promise.resolve();
   function errorText(error) {
     return error instanceof Error ? error.message : String(error);
   }
-  function localEngineReady() {
-    return libraryId !== null;
+  function enqueue(task) {
+    const run = operationQueue.then(task, task);
+    operationQueue = run.then(() => void 0, () => void 0);
+    return run;
+  }
+  function normalizeStatus(raw) {
+    return {
+      cacheDir: typeof raw?.cache_dir === "string" ? raw.cache_dir : "",
+      core: raw?.core === true,
+      packs: Array.isArray(raw?.packs) ? raw.packs.filter((x) => typeof x === "string") : [],
+      languages: Array.isArray(raw?.languages) ? raw.languages.filter((x) => typeof x === "string") : [],
+      active: raw?.active && typeof raw.active.src === "string" && typeof raw.active.tgt === "string" ? { src: raw.active.src, tgt: raw.active.tgt } : null
+    };
+  }
+  function callNative(name, arg = "") {
+    if (libraryId === null) throw new Error("TinyTranslate runtime is not loaded");
+    const value = phoenix.native?.call(libraryId, name, arg);
+    if (value === void 0) throw new Error(`TinyTranslate ${name} returned no response`);
+    return value;
+  }
+  function callNativeJson(name, arg = "") {
+    const raw = callNative(name, arg);
+    try {
+      return JSON.parse(raw);
+    } catch {
+      throw new Error(`TinyTranslate ${name} returned invalid JSON`);
+    }
+  }
+  function refreshStatusSync() {
+    if (libraryId === null) return lastStatus;
+    try {
+      lastStatus = normalizeStatus(JSON.parse(callNative("tt_status")));
+    } catch (error) {
+      lastError = errorText(error);
+    }
+    return lastStatus;
+  }
+  function getLocalStatus() {
+    if (libraryId !== null) refreshStatusSync();
+    return {
+      cacheDir: lastStatus.cacheDir,
+      core: lastStatus.core,
+      packs: lastStatus.packs.slice(),
+      languages: lastStatus.languages.slice(),
+      active: lastStatus.active ? { ...lastStatus.active } : null
+    };
   }
   function localEngineError() {
     return lastError;
+  }
+  function localEngineStatus() {
+    if (libraryId !== null) {
+      const installed = lastStatus.languages.length;
+      return installed ? `ready · ${installed} language${installed === 1 ? "" : "s"} installed` : "runtime ready · no language packs installed";
+    }
+    if (loadPromise) return "loading runtime…";
+    if (phoenix.native == null) return "native permission not granted";
+    if (loadFailed) return `unavailable: ${lastError ?? "load failed"}`;
+    if (!LOCAL_NATIVE_ARTIFACTS[phoenix.platform]) return `no helper build for ${phoenix.platform}`;
+    if (lastError) return `not ready: ${lastError}`;
+    return "not started";
   }
   function resetLocalEngineRetry() {
     if (libraryId === null) {
@@ -915,30 +1601,23 @@
       lastError = null;
     }
   }
-  function localEngineStatus() {
-    if (libraryId !== null) return "ready";
-    if (phoenix.platform !== "macos") return "unavailable on this platform (macOS Apple Silicon helper only)";
-    if (!phoenix.native) return "native permission not granted";
-    if (loadPromise) return "downloading helper…";
-    if (lastError) return `unavailable: ${lastError}`;
-    return "not started";
-  }
   async function ensureLocalEngine() {
     if (libraryId !== null) return true;
-    if (phoenix.platform !== "macos") {
-      lastError = "TinyTranslate helper currently supports macOS Apple Silicon only";
+    if (loadPromise) return loadPromise;
+    if (loadFailed) return false;
+    const artifact = LOCAL_NATIVE_ARTIFACTS[phoenix.platform];
+    if (!artifact) {
+      lastError = `TinyTranslate has no helper artifact for ${phoenix.platform}`;
       return false;
     }
     if (!phoenix.native) {
       lastError = "Native permission is not granted. Accept Sunbird's native-code prompt or reload the plugin.";
       return false;
     }
-    if (loadPromise) return loadPromise;
-    if (loadFailed) return false;
-    const native = phoenix.native;
     lastError = null;
-    loadPromise = native.load(LOCAL_NATIVE_URL, LOCAL_NATIVE_SHA256).then((id) => {
+    loadPromise = phoenix.native.load(artifact.url, artifact.sha256).then((id) => {
       libraryId = id;
+      refreshStatusSync();
       return true;
     }).catch((error) => {
       lastError = errorText(error);
@@ -949,19 +1628,144 @@
     });
     return loadPromise;
   }
-  function translateLocalIdEn(text) {
-    if (libraryId === null) return void 0;
+  function encodeBase64(data) {
+    const parts = [];
+    for (let start = 0; start < data.length; start += 3 * 8192) {
+      const end = Math.min(start + 3 * 8192, data.length);
+      let part = "";
+      for (let i = start; i < end; i += 3) {
+        const a = data[i];
+        const hasB = i + 1 < end;
+        const hasC = i + 2 < end;
+        const b = hasB ? data[i + 1] : 0;
+        const c = hasC ? data[i + 2] : 0;
+        part += BASE64_ALPHABET[a >> 2] + BASE64_ALPHABET[(a & 3) << 4 | b >> 4] + (hasB ? BASE64_ALPHABET[(b & 15) << 2 | c >> 6] : "=") + (hasC ? BASE64_ALPHABET[c & 63] : "=");
+      }
+      parts.push(part);
+    }
+    return parts.join("");
+  }
+  async function uploadPack(filename, bytes) {
+    const begin = callNativeJson("tt_put_begin", filename);
+    if (!begin?.ok) throw new Error(begin?.error ?? `could not start ${filename}`);
     try {
-      const output = phoenix.native?.call(libraryId, "tt_translate_id_en", text);
-      if (output === void 0) {
-        lastError = "TinyTranslate returned no translation";
+      for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK_BYTES) {
+        const chunk = bytes.subarray(offset, Math.min(offset + BASE64_CHUNK_BYTES, bytes.length));
+        const result = callNativeJson("tt_put_chunk", encodeBase64(chunk));
+        if (!result?.ok) throw new Error(result?.error ?? `could not write ${filename}`);
+      }
+      const commit = callNativeJson("tt_put_commit");
+      if (!commit?.ok) throw new Error(commit?.error ?? `could not commit ${filename}`);
+      return commit;
+    } catch (error) {
+      try {
+        callNativeJson("tt_put_abort");
+      } catch {
+      }
+      throw error;
+    }
+  }
+  async function downloadPack(filename) {
+    const response = await phoenix.fetch(TT_PACK_BASE_URL + filename);
+    if (!response.ok) throw new Error(`Pack download failed (${response.status}): ${filename}`);
+    const bytes = response.bytes();
+    const expected = TT_PACK_SIZES[filename];
+    if (expected !== void 0 && bytes.length !== expected) {
+      throw new Error(`Pack size mismatch for ${filename}: got ${bytes.length}, expected ${expected}`);
+    }
+    await uploadPack(filename, bytes);
+    refreshStatusSync();
+  }
+  function isInstalled(code) {
+    return lastStatus.languages.includes(code);
+  }
+  async function ensureCoreInternal() {
+    refreshStatusSync();
+    if (!lastStatus.core) {
+      if (TT_PACK_SIZES["core.ttpack.gz"] === void 0) throw new Error("Core pack size is unknown");
+      await downloadPack("core.ttpack.gz");
+    }
+  }
+  async function installLanguageInternal(code) {
+    if (!LOCAL_LANGUAGES.some((language) => language.code === code)) throw new Error(`Unknown TinyTranslate language: ${code}`);
+    if (!await ensureLocalEngine()) throw new Error(lastError ?? "TinyTranslate runtime failed to load");
+    refreshStatusSync();
+    if (isInstalled(code)) return;
+    await ensureCoreInternal();
+    const names = packNames(code);
+    for (const file of [names.shared, names.inbound, names.outbound]) {
+      if (!lastStatus.packs.includes(file)) await downloadPack(file);
+    }
+    refreshStatusSync();
+  }
+  function installLocalLanguage(code) {
+    return enqueue(async () => {
+      try {
+        await installLanguageInternal(code);
+        lastError = null;
+      } catch (error) {
+        lastError = errorText(error);
+        throw error;
+      }
+    });
+  }
+  function removeLocalLanguage(code) {
+    return enqueue(async () => {
+      if (!await ensureLocalEngine()) throw new Error(lastError ?? "TinyTranslate runtime failed to load");
+      try {
+        const result = callNativeJson("tt_remove_language", code);
+        if (result?.ok === false) throw new Error(result.error ?? "could not remove language");
+        refreshStatusSync();
+        lastError = null;
+      } catch (error) {
+        lastError = errorText(error);
+        throw error;
+      }
+    });
+  }
+  async function ensurePairInternal(srcCode, tgtCode) {
+    if (!await ensureLocalEngine()) throw new Error(lastError ?? "TinyTranslate runtime failed to load");
+    refreshStatusSync();
+    await ensureCoreInternal();
+    await installLanguageInternal(srcCode);
+    await installLanguageInternal(tgtCode);
+    if (lastStatus.active?.src === srcCode && lastStatus.active?.tgt === tgtCode) return;
+    const result = callNativeJson("tt_activate", JSON.stringify({ src: srcCode, tgt: tgtCode }));
+    if (!result?.ok) throw new Error(result?.error ?? `could not activate ${srcCode}->${tgtCode}`);
+    refreshStatusSync();
+  }
+  function translateLocal(text, srcCode, tgtCode) {
+    return enqueue(async () => {
+      try {
+        await ensurePairInternal(srcCode, tgtCode);
+        const output = callNative("tt_translate", text);
+        return output || void 0;
+      } catch (error) {
+        lastError = errorText(error);
         return void 0;
       }
-      return output;
-    } catch (error) {
-      lastError = errorText(error);
-      return void 0;
-    }
+    });
+  }
+  function localLanguageSize(code) {
+    const names = packNames(code);
+    return [names.shared, names.inbound, names.outbound].reduce((sum, name) => sum + (TT_PACK_SIZES[name] ?? 0), 0);
+  }
+  function corePackSize() {
+    return TT_PACK_SIZES["core.ttpack.gz"] ?? 0;
+  }
+  function availableLocalLanguages() {
+    return LOCAL_LANGUAGES.map((language) => ({
+      code: language.code,
+      label: languageName(language.code),
+      bytes: localLanguageSize(language.code)
+    }));
+  }
+  function installedLocalLanguages() {
+    return getLocalStatus().languages.map((code) => ({
+      code,
+      label: languageName(code),
+      bytes: localLanguageSize(code)
+    }));
   }
 
   // src/local-slang.ts
@@ -1160,21 +1964,27 @@
   function isProviderConfigured() {
     return resolveProviderConfig("primary") !== null || parseApiAccounts().some((account) => resolveAccountConfig(account) !== null);
   }
-  function isIndonesianSourceHint(source) {
-    const value = source.trim().toLowerCase().replace(/[\s_-]+/g, " ");
-    return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
+  function detectLocalSourceCode(text) {
+    const guessed = guessLanguageName(text);
+    if (guessed) {
+      const code = resolveLanguageCode(guessed);
+      if (code) return code;
+    }
+    return detectLanguage(text).decision === "english" ? "en" : void 0;
   }
-  function localRouteEligible(kind, text) {
+  function localRouteFor(kind, text) {
     const settings2 = current();
-    if (!settings2.localTinyTranslate) return false;
-    if (!isEnglishTarget(kind)) return false;
-    if (!hasTranslatableText(text)) return false;
+    if (!settings2.localTinyTranslate) return void 0;
+    if (!hasTranslatableText(text)) return void 0;
+    const tgt = resolveLanguageCode(getTargetLanguage(kind));
+    if (!tgt) return void 0;
     const source = getSourceLanguage(kind);
-    if (source.trim().toLowerCase() !== "auto") return isIndonesianSourceHint(source);
-    return guessLanguageName(text) === "Indonesian";
+    const src = source.trim().toLowerCase() !== "auto" ? resolveLanguageCode(source) : detectLocalSourceCode(text);
+    if (!src || src === tgt) return void 0;
+    return { src, tgt };
   }
   function canTranslateContent(kind, text) {
-    return isProviderConfigured() || localRouteEligible(kind, text);
+    return isProviderConfigured() || localRouteFor(kind, text) !== void 0;
   }
   function buildRequestPayload(config, purpose, model, systemPrompt, userContent, temperature) {
     if (config.provider === "gemini") {
@@ -1439,25 +2249,24 @@
     if (!hasTranslatableText(masked)) {
       return { sourceLanguage: targetLanguage, text };
     }
-    if (localRouteEligible(kind, text)) {
-      const ready = localEngineReady() || await ensureLocalEngine();
-      if (!ready && !isProviderConfigured()) {
-        throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
-      }
-    }
-    if (localRouteEligible(kind, text) && localEngineReady()) {
-      const localOutput = translateLocalIdEn(normalizeLocalSlang(masked));
+    const detectedSource = sourceHint && sourceHint !== "auto" ? sourceHint : guessLanguageName(text);
+    const displaySource = detectedSource ?? "another language";
+    const localRoute = localRouteFor(kind, text);
+    if (localRoute) {
+      const localInput = localRoute.src === "id" && localRoute.tgt === "en" ? normalizeLocalSlang(masked) : masked;
+      const localOutput = await translateLocal(localInput, localRoute.src, localRoute.tgt);
       if (localOutput) {
         return {
-          sourceLanguage: "Indonesian",
+          sourceLanguage: displaySource,
           text: restoreEntities(sanitizeTranslationOutput(localOutput), tokens)
         };
+      }
+      if (!isProviderConfigured()) {
+        throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
       }
     }
     const systemPrompt = tokens.length ? `${baseSystemPrompt}
 ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
-    const detectedSource = sourceHint && sourceHint !== "auto" ? sourceHint : guessLanguageName(text);
-    const displaySource = detectedSource ?? "another language";
     const userContent = buildUserContent({
       kind,
       target: targetLanguage,
@@ -1676,6 +2485,130 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       lastModelError,
       configError
     };
+  }
+
+  // src/local-manager.ts
+  var managerPage;
+  function closeManagerPage() {
+    try {
+      managerPage?.close();
+    } catch {
+    }
+    managerPage = void 0;
+  }
+  function shortName(name) {
+    return /\(([^)]+)\)/.exec(name)?.[1] ?? name;
+  }
+  function mib(bytes) {
+    return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+  }
+  function toast(text) {
+    try {
+      phoenix.ui.toast(text);
+    } catch {
+    }
+  }
+  function errorText2(error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  function openPage(sections) {
+    closeManagerPage();
+    managerPage = phoenix.ui.openPage({
+      title: "Local TinyTranslate",
+      sections
+    });
+  }
+  async function openLocalManager() {
+    resetLocalEngineRetry();
+    const ready = await ensureLocalEngine();
+    if (!ready) {
+      openPage([
+        {
+          type: "text",
+          title: "Local TinyTranslate is not ready",
+          text: `The native runtime could not load: ${localEngineError() ?? "native permission was not granted"}.
+
+Accept Sunbird's native-code prompt or reload the plugin, then press Try again. Remote LLM translation is unaffected.`
+        },
+        {
+          type: "buttons",
+          buttons: [{ label: "Try again", onPress: () => {
+            void openLocalManager();
+          } }]
+        }
+      ]);
+      return;
+    }
+    const status = getLocalStatus();
+    const installed = installedLocalLanguages();
+    const installedCodes = new Set(installed.map((language) => language.code));
+    const available = availableLocalLanguages().filter((language) => !installedCodes.has(language.code));
+    const sections = [
+      {
+        type: "text",
+        title: "Local TinyTranslate",
+        text: [
+          `Runtime: ready`,
+          `Core pack: ${status.core ? "installed" : "not installed"} (${mib(corePackSize())})`,
+          `Active pair: ${status.active ? `${status.active.src} → ${status.active.tgt}` : "none"}`,
+          `Installed languages: ${installed.length ? installed.map((language) => shortName(language.label)).join(", ") : "none"}`,
+          "",
+          "Add a language once (~17 MiB average, all three encoder/decoder parts). Any installed source→target pair can then run locally; missing packs are also auto-downloaded on first eligible use. Removing a language deletes its three packs; the shared core stays."
+        ].join("\n")
+      }
+    ];
+    if (installed.length) {
+      sections.push({
+        type: "buttons",
+        buttons: installed.map((language) => ({
+          label: `Remove ${shortName(language.label)}`,
+          danger: true,
+          onPress: () => {
+            void removeFromManager(language.code, language.label);
+          }
+        }))
+      });
+    }
+    sections.push({ type: "text", title: "Available languages", text: `${available.length} more languages. Press one to download and install it.` });
+    for (let i = 0; i < available.length; i += 4) {
+      sections.push({
+        type: "buttons",
+        buttons: available.slice(i, i + 4).map((language) => ({
+          label: `Add ${shortName(language.label)} (${language.code})`,
+          onPress: () => {
+            void addFromManager(language.code, language.label);
+          }
+        }))
+      });
+    }
+    sections.push({
+      type: "buttons",
+      buttons: [{ label: "Refresh", onPress: () => {
+        void openLocalManager();
+      } }]
+    });
+    openPage(sections);
+  }
+  async function addFromManager(code, label) {
+    closeManagerPage();
+    toast(`Installing ${shortName(label)} for Local TinyTranslate…`);
+    try {
+      await installLocalLanguage(code);
+      toast(`Local ${shortName(label)} installed.`);
+    } catch (error) {
+      toast(`Install failed: ${errorText2(error)}`);
+    }
+    await openLocalManager();
+  }
+  async function removeFromManager(code, label) {
+    closeManagerPage();
+    try {
+      await removeLocalLanguage(code);
+      toast(`Removed local ${shortName(label)} packs.`);
+    } catch (error) {
+      toast(`Remove failed: ${errorText2(error)}`);
+    }
+    await openLocalManager();
   }
 
   // src/settings.ts
@@ -1929,8 +2862,8 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       },
       localTinyTranslate: {
         type: "switch",
-        title: "Local TinyTranslate (Indonesian → English)",
-        description: "Experimental on-device mode, on by default. After accepting Sunbird's native-code prompt, the ~48 MB helper downloads lazily on first eligible Indonesian→English use; no startup download. Includes a small slang clean-up layer. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+        title: "Local TinyTranslate",
+        description: "On-device TinyTranslate, on by default. Runtime and language packs download lazily on first eligible use. Install/remove languages under Manage local languages. Missing packs for resolved source/target languages are installed on demand; unresolved detections and failures use the configured LLM provider.",
         default: true,
         onChange: changed("local")
       },
@@ -2035,6 +2968,12 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
         title: "Show provider and scope status",
         description: "Open a page with the configured providers, models, languages and enabled scopes.",
         onPress: actions.showStatus
+      },
+      localManagerButton: {
+        type: "button",
+        title: "Manage local languages",
+        description: "View, install and remove TinyTranslate language packs. Shows total language sizes and the shared core.",
+        onPress: actions.manageLocal
       }
     });
   }
@@ -2066,7 +3005,10 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       void refreshModelsAndShow();
     },
     clearCache: () => clearCachesAndReset(),
-    showStatus: () => showStatusPage()
+    showStatus: () => showStatusPage(),
+    manageLocal: () => {
+      void openLocalManager();
+    }
   });
   setCurrentSettings(settings);
   initEngine();
@@ -2075,7 +3017,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     if (typeof error === "string" && error) return error;
     return "Translation failed";
   }
-  function toast(message) {
+  function toast2(message) {
     try {
       phoenix.ui.toast(message);
     } catch {
@@ -2233,18 +3175,14 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   }
   function startLocalEngine(announce) {
     if (unloaded || !settings.localTinyTranslate) return;
-    if (phoenix.platform !== "macos") {
-      if (announce) toast("Local TinyTranslate currently supports macOS Apple Silicon only.");
-      return;
-    }
     void ensureLocalEngine().then((ready) => {
       if (unloaded) return;
       if (ready) {
         resetIncomingViews();
         refreshQuickPanel();
-        if (announce) toast("Local TinyTranslate ready for Indonesian → English.");
+        if (announce) toast2("Local TinyTranslate runtime ready. Packs download on first use or via Manage local languages.");
       } else if (announce) {
-        toast(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
+        toast2(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
         refreshQuickPanel();
       }
     });
@@ -2252,12 +3190,12 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   function clearCachesAndReset() {
     clearAllTranslationCaches();
     resetIncomingViews();
-    toast("LLM Translate cache cleared.");
+    toast2("LLM Translate cache cleared.");
     refreshQuickPanel();
   }
   async function testConnectionAndToast() {
     const result = await runConnectionTest();
-    toast(result.message);
+    toast2(result.message);
   }
   function renderTranslationState(state) {
     switch (state.status) {
@@ -2320,12 +3258,12 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   function runManualTranslation(ctx) {
     const message = resolveMessage(ctx);
     if (!message) {
-      toast("LLM Translate could not read that message yet. Open it and try again.");
+      toast2("LLM Translate could not read that message yet. Open it and try again.");
       return;
     }
     const content = getMessageContent(message);
     if (!content) {
-      toast("Nothing to translate in that message.");
+      toast2("Nothing to translate in that message.");
       return;
     }
     const messageId = ctx.messageId;
@@ -2351,7 +3289,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     const next = !isEnabled(guildId ?? contextGuildId(channelId), channelId);
     scopes.channels[channelId] = next;
     saveScopes();
-    toast(`LLM incoming auto-translate ${next ? "enabled" : "disabled"} for this channel.`);
+    toast2(`LLM incoming auto-translate ${next ? "enabled" : "disabled"} for this channel.`);
     if (next) {
       clearSkippedFor((message) => message.channel_id === channelId);
       refreshVisible((message, ctx) => message?.channel_id === channelId || !message && ctx.channelId === channelId);
@@ -2362,7 +3300,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
     const next = !isEnabled(guildId, void 0);
     scopes.guilds[guildId] = next;
     saveScopes();
-    toast(`LLM incoming auto-translate ${next ? "enabled" : "disabled"} for this server.`);
+    toast2(`LLM incoming auto-translate ${next ? "enabled" : "disabled"} for this server.`);
     if (next) {
       clearSkippedFor((message) => {
         const channelId = message.channel_id;
@@ -2537,13 +3475,13 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   }
   function toggleOutgoingAuto() {
     settings.autoTranslateSent = !settings.autoTranslateSent;
-    toast(`LLM outgoing auto-translate ${settings.autoTranslateSent ? "enabled" : "disabled"}.`);
+    toast2(`LLM outgoing auto-translate ${settings.autoTranslateSent ? "enabled" : "disabled"}.`);
     refreshQuickPanel();
   }
   function toggleCurrentChannelFromPanel() {
     const here = phoenix.here?.();
     if (!here?.channelId) {
-      toast("Open a channel first.");
+      toast2("Open a channel first.");
       return;
     }
     toggleChannelScope(here.channelId, here.guildId ?? void 0);
@@ -2551,7 +3489,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   function toggleCurrentGuildFromPanel() {
     const here = phoenix.here?.();
     if (!here?.guildId) {
-      toast("Open a server channel first.");
+      toast2("Open a server channel first.");
       return;
     }
     toggleGuildScope(here.guildId);
@@ -2588,6 +3526,9 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
       });
     }
     buttons.push(
+      { label: "Local languages", onPress: () => {
+        void openLocalManager();
+      } },
       { label: "Test connection", onPress: () => {
         void testConnectionAndToast();
       } },
@@ -2602,7 +3543,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
         onPress: () => {
           clearAllTranslationCaches();
           resetIncomingViews();
-          toast("LLM Translate cache cleared.");
+          toast2("LLM Translate cache cleared.");
           refreshQuickPanel();
         }
       },
@@ -2708,11 +3649,11 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
   async function refreshModelsAndShow() {
     try {
       const models = await refreshModelSuggestions(true);
-      toast(`Fetched ${models.length} models.`);
+      toast2(`Fetched ${models.length} models.`);
       showModelsPage();
     } catch (error) {
       const message = formatError(error);
-      toast(message.length > 180 ? `${message.slice(0, 177)}...` : message);
+      toast2(message.length > 180 ? `${message.slice(0, 177)}...` : message);
     }
   }
   function registerCommands() {
@@ -2724,6 +3665,7 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
         { name: "status", description: "Show providers, languages and scopes" },
         { name: "test", description: "Test the primary provider connection" },
         { name: "models", description: "Fetch and show the provider's model list" },
+        { name: "languages", description: "Manage local TinyTranslate language packs" },
         { name: "cache", description: "Clear cached translations" }
       ],
       async execute(_args, ctx) {
@@ -2743,13 +3685,16 @@ ${PLACEHOLDER_NOTE}` : baseSystemPrompt;
           case "models":
             await refreshModelsAndShow();
             return;
+          case "languages":
+            await openLocalManager();
+            return;
           case "cache":
             clearAllTranslationCaches();
             resetIncomingViews();
             ctx.reply("LLM Translate cache cleared.");
             return;
           default:
-            ctx.reply("Use /llmtranslate panel, status, test, models, or cache.");
+            ctx.reply("Use /llmtranslate panel, status, test, models, languages, or cache.");
         }
       }
     }));
@@ -2825,7 +3770,7 @@ ${translated}`,
           if (pending.expiresAt <= Date.now()) preparedDrafts.delete(id);
         }
       }
-      toast("Translation copied and send cancelled. Paste it into the composer to edit.");
+      toast2("Translation copied and send cancelled. Paste it into the composer to edit.");
       return { cancel: true };
     }
     return { cancel: true };

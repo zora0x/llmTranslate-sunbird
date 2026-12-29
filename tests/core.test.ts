@@ -9,6 +9,8 @@ import { isTranslationEnabled, shouldPreviewOutgoing } from "../src/core/gating"
 import { createLimiter } from "../src/core/limiter";
 import { rotate } from "../src/core/pool";
 import { buildUserContent, MSG_CLOSE, MSG_OPEN } from "../src/core/prompts";
+import { encodeBase64, localLanguageSize } from "../src/local-engine";
+import { LOCAL_LANGUAGES, TT_PACK_SIZES, resolveLanguageCode } from "../src/local-packs";
 import { normalizeLocalSlang } from "../src/local-slang";
 import {
     friendlyTranslationError,
@@ -123,4 +125,25 @@ test("local slang cleanup is narrow and leaves ordinary Indonesian alone", () =>
     assert.equal(normalizeLocalSlang("dah dulu ya, mau bobok"), "sampai jumpa ya, mau tidur");
     assert.equal(normalizeLocalSlang("gg baru aja mint dapet rare"), "gg baru saja mint dan dapat rare");
     assert.equal(normalizeLocalSlang("halo semua apa kabar?"), "halo semua apa kabar?");
+});
+
+test("pack chunk base64 matches Node Buffer across chunk boundaries", () => {
+    for (const length of [0, 1, 2, 3, 4, 100, 24575, 24576, 24577, 50000]) {
+        const bytes = new Uint8Array(length).map((_, index) => (index * 37 + 11) & 255);
+        assert.equal(encodeBase64(bytes), Buffer.from(bytes).toString("base64"), `length ${length}`);
+    }
+});
+
+test("TinyTranslate language manifest resolves codes, names and sizes", () => {
+    assert.equal(LOCAL_LANGUAGES.length, 82);
+    assert.equal(resolveLanguageCode("English"), "en");
+    assert.equal(resolveLanguageCode("Indonesian"), "id");
+    assert.equal(resolveLanguageCode("Bahasa Indonesia"), "id");
+    assert.equal(resolveLanguageCode("Japanese"), "ja");
+    assert.equal(resolveLanguageCode("日本語 (Japanese)"), "ja");
+    assert.equal(resolveLanguageCode("auto"), undefined);
+    assert.equal(resolveLanguageCode("Klingon"), undefined);
+    assert.equal(TT_PACK_SIZES["core.ttpack.gz"], 25417297);
+    assert.equal(localLanguageSize("id"), 17781491);
+    assert.equal(localLanguageSize("en"), 17904658);
 });

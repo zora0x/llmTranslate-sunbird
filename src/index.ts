@@ -12,6 +12,7 @@ import { friendlyTranslationError } from "./core/providers";
 import type { LanguageDecision, TranslationValue } from "./core/types";
 import * as engine from "./engine";
 import { ensureLocalEngine, localEngineError, localEngineStatus, resetLocalEngineRetry } from "./local-engine";
+import { openLocalManager } from "./local-manager";
 import { getMessageContent, type MessageLike } from "./message";
 import { defineSettings, type SettingsChangeKind } from "./settings";
 import { setCurrentSettings } from "./settings-store";
@@ -67,7 +68,8 @@ const settings = defineSettings({
         void refreshModelsAndShow();
     },
     clearCache: () => clearCachesAndReset(),
-    showStatus: () => showStatusPage()
+    showStatus: () => showStatusPage(),
+    manageLocal: () => { void openLocalManager(); }
 });
 setCurrentSettings(settings);
 engine.initEngine();
@@ -257,16 +259,12 @@ function handleSettingChanged(kind: SettingsChangeKind) {
 
 function startLocalEngine(announce: boolean) {
     if (unloaded || !settings.localTinyTranslate) return;
-    if (phoenix.platform !== "macos") {
-        if (announce) toast("Local TinyTranslate currently supports macOS Apple Silicon only.");
-        return;
-    }
     void ensureLocalEngine().then(ready => {
         if (unloaded) return;
         if (ready) {
             resetIncomingViews();
             refreshQuickPanel();
-            if (announce) toast("Local TinyTranslate ready for Indonesian → English.");
+            if (announce) toast("Local TinyTranslate runtime ready. Packs download on first use or via Manage local languages.");
         } else if (announce) {
             toast(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
             refreshQuickPanel();
@@ -642,6 +640,7 @@ function buildQuickSections(): Phoenix.PageSection[] {
         });
     }
     buttons.push(
+        { label: "Local languages", onPress: () => { void openLocalManager(); } },
         { label: "Test connection", onPress: () => { void testConnectionAndToast(); } },
         {
             label: "Fetch models",
@@ -774,6 +773,7 @@ function registerCommands() {
             { name: "status", description: "Show providers, languages and scopes" },
             { name: "test", description: "Test the primary provider connection" },
             { name: "models", description: "Fetch and show the provider's model list" },
+            { name: "languages", description: "Manage local TinyTranslate language packs" },
             { name: "cache", description: "Clear cached translations" }
         ],
         async execute(_args, ctx) {
@@ -793,13 +793,16 @@ function registerCommands() {
                 case "models":
                     await refreshModelsAndShow();
                     return;
+                case "languages":
+                    await openLocalManager();
+                    return;
                 case "cache":
                     engine.clearAllTranslationCaches();
                     resetIncomingViews();
                     ctx.reply("LLM Translate cache cleared.");
                     return;
                 default:
-                    ctx.reply("Use /llmtranslate panel, status, test, models, or cache.");
+                    ctx.reply("Use /llmtranslate panel, status, test, models, languages, or cache.");
             }
         }
     }));

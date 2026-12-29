@@ -1,10 +1,10 @@
 [
   {
     "name": "llmTranslate",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "description": "LLM message translation for Discord Phoenix: OpenAI-compatible providers, incoming and outgoing translation, Indonesian ↔ English and any other language.",
     "format": "js",
     "url": "llmTranslate.js",
-    "sha256": "6e62fb317bc1672af26a2535fe4459939ed077af138e66a0808b7dd3d65cb1a5"
+    "sha256": "1eab6cbca38e048526fbf398864cd2293bbb3e5cfa322272d6dd4063ed29bd00"
   }
 ]

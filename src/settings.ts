@@ -12,6 +12,7 @@ export interface SettingsActions {
     refreshModels(): void;
     clearCache(): void;
     showStatus(): void;
+    manageLocal(): void;
 }
 
 export const DEFAULT_SYSTEM_PROMPT = [
@@ -273,8 +274,8 @@ export function defineSettings(actions: SettingsActions) {
         },
         localTinyTranslate: {
             type: "switch",
-            title: "Local TinyTranslate (Indonesian → English)",
-            description: "Experimental on-device mode, on by default. After accepting Sunbird's native-code prompt, the ~48 MB helper downloads lazily on first eligible Indonesian→English use; no startup download. Includes a small slang clean-up layer. Only Indonesian→English is local; outgoing, other languages and failures use the configured LLM provider. macOS Apple Silicon only for now.",
+            title: "Local TinyTranslate",
+            description: "On-device TinyTranslate, on by default. Runtime and language packs download lazily on first eligible use. Install/remove languages under Manage local languages. Missing packs for resolved source/target languages are installed on demand; unresolved detections and failures use the configured LLM provider.",
             default: true,
             onChange: changed("local")
         },
@@ -382,6 +383,12 @@ export function defineSettings(actions: SettingsActions) {
             title: "Show provider and scope status",
             description: "Open a page with the configured providers, models, languages and enabled scopes.",
             onPress: actions.showStatus
+        },
+        localManagerButton: {
+            type: "button",
+            title: "Manage local languages",
+            description: "View, install and remove TinyTranslate language packs. Shows total language sizes and the shared core.",
+            onPress: actions.manageLocal
         }
     });
 }

@@ -1,6 +1,6 @@
 [package]
 name = "llmtranslate-tt-shim"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -11,10 +11,15 @@ crate-type = ["cdylib"]
 [dependencies]
 tinytranslate = { path = "../tinytranslate" }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+base64 = "0.22"
+sha2 = "0.10"
+serde_json = "1"
+dirs = "6"
 
 [profile.release]
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# catch_unwind must be able to contain a panic before it crosses the C ABI.
+panic = "unwind"
 strip = true

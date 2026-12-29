@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "generator": "native/cross/write-release.mjs",
+  "packageVersion": "1.3.0",
+  "releaseTag": "v1.3.0",
+  "cacheDir": {
+    "base": "dirs::cache_dir()",
+    "relative": "llmtranslate/tinytranslate-0.2.0",
+    "tempFallback": "std::env::temp_dir()/llmtranslate/tinytranslate-0.2.0"
+  },
+  "nativeExports": [
+    "sunbird_native_init",
+    "tt_status",
+    "tt_put_begin",
+    "tt_put_chunk",
+    "tt_put_commit",
+    "tt_put_abort",
+    "tt_remove_language",
+    "tt_activate",
+    "tt_translate"
+  ],
+  "platforms": {
+    "macos": {
+      "artifact": "macos-universal",
+      "arch": "universal",
+      "file": "tt-shim-macos-universal.dylib",
+      "urlFilename": "tt-shim-macos-universal.dylib",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-macos-universal.dylib",
+      "sha256": "27bbdc41ee5c2ed241cb9afebf07a03886a2ca6883a1d8ecfe87c664267f43da",
+      "bytes": 2426096,
+      "status": "ok"
+    },
+    "windows": {
+      "artifact": "windows-x64",
+      "arch": "x64",
+      "file": "tt-shim-windows-x64.dll",
+      "urlFilename": "tt-shim-windows-x64.dll",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-windows-x64.dll",
+      "sha256": "73d876b715b8f819e77b4213fa84dcd291ba683c2aa06d64d59d71687580341c",
+      "bytes": 1308672,
+      "status": "ok"
+    },
+    "linux": {
+      "artifact": "linux-x64",
+      "arch": "x64",
+      "file": "tt-shim-linux-x64.so",
+      "urlFilename": "tt-shim-linux-x64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-linux-x64.so",
+      "sha256": "e67ef4db75b738830be3d1dc39cadd698c3c360a0f925dbd1a7e6d97cbaf74cf",
+      "bytes": 1340432,
+      "status": "ok"
+    },
+    "android": {
+      "artifact": "android-arm64",
+      "arch": "arm64",
+      "file": "tt-shim-android-arm64.so",
+      "urlFilename": "tt-shim-android-arm64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-android-arm64.so",
+      "sha256": "40c0c35e60381aa303707814469948eaf0fd27cb14bb7b1ca5c8aebff85fec29",
+      "bytes": 1240120,
+      "status": "ok"
+    },
+    "ios": {
+      "artifact": "ios-arm64",
+      "arch": "arm64",
+      "file": "tt-shim-ios-arm64.so",
+      "urlFilename": "tt-shim-ios-arm64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-ios-arm64.so",
+      "sha256": "44ea5aedfb7053004efe4b778c908c96f15512689a1905508a3c081fde4b6faf",
+      "bytes": 1203992,
+      "status": "ok"
+    }
+  },
+  "artifacts": {
+    "macos-universal": {
+      "platform": "macos",
+      "arch": "universal",
+      "file": "tt-shim-macos-universal.dylib",
+      "urlFilename": "tt-shim-macos-universal.dylib",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-macos-universal.dylib",
+      "path": "dist/native/tt-shim-macos-universal.dylib",
+      "format": "Mach-O universal dylib (arm64 + x86_64)",
+      "rustTargets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin"
+      ],
+      "tool": "cargo + lipo (scripts/build-native.sh)",
+      "status": "ok",
+      "sha256": "27bbdc41ee5c2ed241cb9afebf07a03886a2ca6883a1d8ecfe87c664267f43da",
+      "bytes": 2426096
+    },
+    "windows-x64": {
+      "platform": "windows",
+      "arch": "x64",
+      "file": "tt-shim-windows-x64.dll",
+      "urlFilename": "tt-shim-windows-x64.dll",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-windows-x64.dll",
+      "path": "dist/native/tt-shim-windows-x64.dll",
+      "format": "PE32+ DLL",
+      "rustTargets": [
+        "x86_64-pc-windows-gnu"
+      ],
+      "tool": "cargo-zigbuild (scripts/build-cross-native.sh)",
+      "status": "ok",
+      "sha256": "73d876b715b8f819e77b4213fa84dcd291ba683c2aa06d64d59d71687580341c",
+      "bytes": 1308672
+    },
+    "linux-x64": {
+      "platform": "linux",
+      "arch": "x64",
+      "file": "tt-shim-linux-x64.so",
+      "urlFilename": "tt-shim-linux-x64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-linux-x64.so",
+      "path": "dist/native/tt-shim-linux-x64.so",
+      "format": "ELF64 shared object (x86_64, GNU libc)",
+      "rustTargets": [
+        "x86_64-unknown-linux-gnu"
+      ],
+      "tool": "cargo-zigbuild (scripts/build-cross-native.sh)",
+      "status": "ok",
+      "sha256": "e67ef4db75b738830be3d1dc39cadd698c3c360a0f925dbd1a7e6d97cbaf74cf",
+      "bytes": 1340432
+    },
+    "android-arm64": {
+      "platform": "android",
+      "arch": "arm64",
+      "file": "tt-shim-android-arm64.so",
+      "urlFilename": "tt-shim-android-arm64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-android-arm64.so",
+      "path": "dist/native/tt-shim-android-arm64.so",
+      "format": "ELF64 shared object (aarch64-linux-android)",
+      "rustTargets": [
+        "aarch64-linux-android"
+      ],
+      "tool": "cargo + Android NDK clang API 24 (scripts/build-cross-native.sh)",
+      "status": "ok",
+      "sha256": "40c0c35e60381aa303707814469948eaf0fd27cb14bb7b1ca5c8aebff85fec29",
+      "bytes": 1240120
+    },
+    "ios-arm64": {
+      "platform": "ios",
+      "arch": "arm64",
+      "file": "tt-shim-ios-arm64.so",
+      "urlFilename": "tt-shim-ios-arm64.so",
+      "url": "https://github.com/zora0x/llmTranslate-sunbird/releases/download/v1.3.0/tt-shim-ios-arm64.so",
+      "path": "dist/native/tt-shim-ios-arm64.so",
+      "format": "Mach-O 64-bit dylib (aarch64-apple-ios; saved with .so filename)",
+      "rustTargets": [
+        "aarch64-apple-ios"
+      ],
+      "tool": "cargo + Xcode linker (scripts/build-cross-native.sh)",
+      "status": "ok",
+      "sha256": "44ea5aedfb7053004efe4b778c908c96f15512689a1905508a3c081fde4b6faf",
+      "bytes": 1203992
+    }
+  }
+}

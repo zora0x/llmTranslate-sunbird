@@ -27,7 +27,8 @@ import {
     type RequestPurpose
 } from "./core/providers";
 import type { ApiAccount, ConcreteProvider, LanguageDecision, ProviderId, TranslationValue } from "./core/types";
-import { ensureLocalEngine, localEngineError, localEngineReady, translateLocalIdEn } from "./local-engine";
+import { localEngineError, translateLocal } from "./local-engine";
+import { resolveLanguageCode } from "./local-packs";
 import { normalizeLocalSlang } from "./local-slang";
 import { getMessageContent, type MessageLike } from "./message";
 import { current } from "./settings-store";
@@ -272,25 +273,35 @@ export function isProviderConfigured(): boolean {
     return resolveProviderConfig("primary") !== null || parseApiAccounts().some(account => resolveAccountConfig(account) !== null);
 }
 
-function isIndonesianSourceHint(source: string): boolean {
-    const value = source.trim().toLowerCase().replace(/[\s_-]+/g, " ");
-    return value === "id" || value === "ind" || value === "indonesian" || value === "bahasa indonesia" || value === "bahasa";
+interface LocalRoute {
+    src: string;
+    tgt: string;
 }
 
-function localRouteEligible(kind: "received" | "sent", text: string): boolean {
+function detectLocalSourceCode(text: string): string | undefined {
+    const guessed = guessLanguageName(text);
+    if (guessed) {
+        const code = resolveLanguageCode(guessed);
+        if (code) return code;
+    }
+    return detectLanguage(text).decision === "english" ? "en" : undefined;
+}
+
+function localRouteFor(kind: "received" | "sent", text: string): LocalRoute | undefined {
     const settings = current();
-    if (!settings.localTinyTranslate) return false;
-    if (!isEnglishTarget(kind)) return false;
-    if (!hasTranslatableText(text)) return false;
-
+    if (!settings.localTinyTranslate) return undefined;
+    if (!hasTranslatableText(text)) return undefined;
+    const tgt = resolveLanguageCode(getTargetLanguage(kind));
+    if (!tgt) return undefined;
     const source = getSourceLanguage(kind);
-    if (source.trim().toLowerCase() !== "auto") return isIndonesianSourceHint(source);
-    return guessLanguageName(text) === "Indonesian";
+    const src = source.trim().toLowerCase() !== "auto" ? resolveLanguageCode(source) : detectLocalSourceCode(text);
+    if (!src || src === tgt) return undefined;
+    return { src, tgt };
 }
 
-/** Whether a message has any engine that can translate it: a remote provider or the local ID→EN helper. */
+/** Whether a message has any engine that can translate it: a remote provider or a local language pair. */
 export function canTranslateContent(kind: "received" | "sent", text: string): boolean {
-    return isProviderConfigured() || localRouteEligible(kind, text);
+    return isProviderConfigured() || localRouteFor(kind, text) !== undefined;
 }
 
 export function getModelForMode(mode: RequestMode): string {
@@ -642,28 +653,29 @@ async function requestTranslation(
         return { sourceLanguage: targetLanguage, text };
     }
 
-    // TinyTranslate is a dedicated Indonesian→English model. It runs locally
-    // after the user enables the setting and accepts Sunbird's native warning;
-    // every other language pair and mode stays on the configured LLM.
-    if (localRouteEligible(kind, text)) {
-        const ready = localEngineReady() || await ensureLocalEngine();
-        if (!ready && !isProviderConfigured()) {
-            throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
-        }
-    }
-    if (localRouteEligible(kind, text) && localEngineReady()) {
-        const localOutput = translateLocalIdEn(normalizeLocalSlang(masked));
+    const detectedSource = sourceHint && sourceHint !== "auto" ? sourceHint : guessLanguageName(text);
+    const displaySource = detectedSource ?? "another language";
+
+    // TinyTranslate supports all 82 bundled-in-manifest languages once their
+    // source/target packs are installed. The local path is only taken when
+    // both language codes can be resolved (explicit settings, or the small
+    // local auto-detect for Indonesian/English/major languages).
+    const localRoute = localRouteFor(kind, text);
+    if (localRoute) {
+        const localInput = localRoute.src === "id" && localRoute.tgt === "en" ? normalizeLocalSlang(masked) : masked;
+        const localOutput = await translateLocal(localInput, localRoute.src, localRoute.tgt);
         if (localOutput) {
             return {
-                sourceLanguage: "Indonesian",
+                sourceLanguage: displaySource,
                 text: restoreEntities(sanitizeTranslationOutput(localOutput), tokens)
             };
+        }
+        if (!isProviderConfigured()) {
+            throw new Error(`Local TinyTranslate unavailable: ${localEngineError() ?? "load failed"}`);
         }
     }
 
     const systemPrompt = tokens.length ? `${baseSystemPrompt}\n${PLACEHOLDER_NOTE}` : baseSystemPrompt;
-    const detectedSource = sourceHint && sourceHint !== "auto" ? sourceHint : guessLanguageName(text);
-    const displaySource = detectedSource ?? "another language";
     const userContent = buildUserContent({
         kind,
         target: targetLanguage,

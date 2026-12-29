@@ -5,3 +5,4 @@ test-build/
 native/tt-shim/packs/
 native/tt-shim/target/
 dist/*.dylib
+dist/native/

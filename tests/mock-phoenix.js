@@ -29,11 +29,14 @@
         replies: [],
         channelGuilds: { "100": "200", "101": "200", "102": null },
         accessoryRemoved: false,
-        pageCloses: 0
-        , nativeLoads: []
-        , nativeCalls: []
-        , nativeLoadFails: false
-        , localReply: "Mock local translation"
+        pageCloses: 0,
+        nativeLoads: [],
+        nativeCalls: [],
+        nativeLoadFails: false,
+        nativePacks: [],
+        nativeActive: null,
+        nativeWriting: null,
+        localReply: "Mock local translation"
     };
 
     function clone(value) {
@@ -148,8 +151,61 @@
             },
             call(id, name, arg) {
                 state.nativeCalls.push({ id, name, text: arg === undefined ? "" : String(arg) });
-                if (name === "tt_translate_id_en") return state.localReply;
-                return undefined;
+                const text = arg === undefined ? "" : String(arg);
+                const js = (value) => JSON.stringify(value);
+                const languages = () => {
+                    const codes = new Set();
+                    for (const name of state.nativePacks) {
+                        const m = /^([a-z0-9-]+)(?:_in|_out)?\.ttpack\.gz$/.exec(name);
+                        if (m) codes.add(m[1]);
+                    }
+                    return [...codes].filter(code =>
+                        ["", "_in", "_out"].every(suffix => state.nativePacks.includes(code + suffix + ".ttpack.gz"))
+                    ).sort();
+                };
+                const status = () => js({
+                    cache_dir: "/mock/tt-cache",
+                    core: state.nativePacks.includes("core.ttpack.gz"),
+                    packs: state.nativePacks.slice().sort(),
+                    languages: languages(),
+                    active: state.nativeActive
+                });
+                switch (name) {
+                    case "tt_status": return status();
+                    case "tt_put_begin":
+                        state.nativeWriting = { name: text, chunks: [] };
+                        return js({ ok: true });
+                    case "tt_put_chunk":
+                        if (!state.nativeWriting) return js({ ok: false, error: "no writer" });
+                        state.nativeWriting.chunks.push(text);
+                        return js({ ok: true });
+                    case "tt_put_commit": {
+                        if (!state.nativeWriting) return js({ ok: false, error: "no writer" });
+                        if (!state.nativePacks.includes(state.nativeWriting.name)) state.nativePacks.push(state.nativeWriting.name);
+                        state.nativeWriting = null;
+                        return js({ ok: true });
+                    }
+                    case "tt_put_abort":
+                        state.nativeWriting = null;
+                        return js({ ok: true });
+                    case "tt_remove_language": {
+                        const code = text;
+                        state.nativePacks = state.nativePacks.filter(pack => !["", "_in", "_out"].some(suffix => pack === code + suffix + ".ttpack.gz"));
+                        if (state.nativeActive && (state.nativeActive.src === code || state.nativeActive.tgt === code)) state.nativeActive = null;
+                        return js({ ok: true });
+                    }
+                    case "tt_activate": {
+                        const pair = JSON.parse(text);
+                        const need = ["core.ttpack.gz", `${pair.src}.ttpack.gz`, `${pair.src}_in.ttpack.gz`, `${pair.tgt}.ttpack.gz`, `${pair.tgt}_out.ttpack.gz`];
+                        if (!need.every(pack => state.nativePacks.includes(pack))) return js({ ok: false, error: "missing packs" });
+                        state.nativeActive = { src: pair.src, tgt: pair.tgt };
+                        return js({ ok: true, active: state.nativeActive });
+                    }
+                    case "tt_translate":
+                        return state.nativeActive ? state.localReply : "";
+                    default:
+                        return undefined;
+                }
             }
         },
         discord: {
