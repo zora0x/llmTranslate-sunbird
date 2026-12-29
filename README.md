@@ -43,6 +43,17 @@ The repository route is the one to use if you want update notifications and in-p
 
 Download `dist/llmTranslate.js` and use **+ File** in the Plugins page. Local files have no update tracking.
 
+### Phone (Android and iOS)
+
+Sunbird also supports custom JavaScript plugins on Android and iOS. On the phone, open **Settings → Sunbird → Plugins** and paste the direct URL `https://raw.githubusercontent.com/zora0x/llmTranslate-sunbird/main/dist/llmTranslate.js` into the install field. Android also documents installing custom plugins from a local file. This direct URL route is manual-update; reinstall the same URL for updates.
+
+Phone differences in this plugin:
+
+- Server/channel right-click menus are desktop UI. On a phone, tap the **LLM Translate** composer button and use the quick panel's current-channel and current-server buttons.
+- The quick panel uses Sunbird's full-page `openPage` API on phones because floating panels are desktop-only.
+- The composer button uses Sunbird's `res://ic_mana_panel_open` fallback icon on phones; desktop uses inline SVG.
+- The same settings, automatic incoming translation, outgoing interception, preview dialog, cache, commands, and permissions apply. iOS is governed by Sunbird's sideloaded IPA; Android by its Sunbird APK.
+
 ## Permissions
 
 The bundle declares:
